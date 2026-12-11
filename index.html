@@ -327,9 +327,9 @@ async function rota() {
   if (!h) h = S.sit.membro ? 'clube' : (equipe() ? 'g-painel' : 'renovar');
   marcarMenu(h); window.scrollTo(0, 0);
   const [nome, arg] = h.split('/');
-  const T = { clube: telaClube, perfil: telaPerfil, diagnostico: telaDiagnostico, resumo: telaResumo, trilhas: telaTrilhas, trilha: telaTrilha, programas: telaProgramas, renovar: telaRenovar,
+  const T = { clube: telaClube, perfil: telaPerfil, diagnostico: telaDiagnostico, resumo: telaResumo, trilhas: telaTrilhas, trilha: telaTrilha, programas: telaProgramas, renovar: telaRenovar, plano: telaPlano, ano: telaAno, calendario: telaCalendario,
     'g-painel': gPainel, 'g-diag': gDiag, 'g-analise': gAnalise, 'g-liberar': gLiberar, 'g-membros': gMembros, 'g-trilhas': gTrilhas, 'g-area': gArea, 'g-recursos': gRecursos, 'g-perguntas': gPerguntas, 'g-config': gConfig, 'g-equipe': gEquipe };
-  const membroSo = ['clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas'];
+  const membroSo = ['clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas', 'plano', 'ano', 'calendario'];
   if (membroSo.indexOf(nome) >= 0 && !S.sit.membro) return telaRenovar();
   $('tela').innerHTML = '<p class="nota">Carregando…</p>';
   try { await (T[nome] || telaClube)(arg); } catch (e) { $('tela').innerHTML = erroTela(e); }
@@ -368,10 +368,9 @@ async function telaClube() {
   else if (!d || d === 'rascunho') prox = ['Responda o Diagnóstico Inicial', 'Leva de 10 a 15 minutos. Suas respostas serão analisadas pela Gestão Geral.', '#diagnostico', 'Fazer o diagnóstico'];
   else if (d === 'enviado') prox = ['Seu diagnóstico está em análise', 'A Gestão Geral está avaliando o seu negócio. Você recebe a sua jornada personalizada assim que ela for liberada.', '#diagnostico', 'Ver meu resumo'];
   else prox = ['Sua jornada foi liberada!', 'Acesse as trilhas, ferramentas e programas definidos para você.', '#diagnostico', 'Ver minha jornada'];
-  let ferr = [];
-  if (d === 'liberado') { const { data } = await E().from('jornada').select('recurso:recursos(nome, tipo)').eq('situacao', 'ativo').not('recurso_id', 'is', null); ferr = (data || []).filter(x => x.recurso && x.recurso.tipo === 'ferramenta').map(x => x.recurso.nome); }
+  const lib = d === 'liberado' ? await ferrLiberadas() : {};
   const mods = [['Perfil e Negócio', 'Preencha seus dados e detalhe o seu negócio.', 'pessoa', 'r', '#perfil', true]]
-    .concat(['Planejamento do Ano', 'Plano de Negócio e Metas', 'Calendário de Conteúdos'].map((n, i) => [n, ferr.indexOf(n) >= 0 ? 'Liberada na sua jornada.' : 'Disponível quando fizer parte da sua jornada.', ['calendario', 'grafico', 'video'][i], i % 2 ? 'r' : 'l', '#diagnostico', ferr.indexOf(n) >= 0]));
+    .concat(['planejamento_ano', 'plano_negocio', 'calendario'].map((k, i) => [lib[k] || FERR[k][1], lib[k] ? 'Liberada na sua jornada.' : 'Disponível quando fizer parte da sua jornada.', FERR[k][2], i % 2 ? 'r' : 'l', FERR[k][0], !!lib[k]]));
   $('tela').innerHTML = cab('Meu Clube EA', 'Olá, ' + esc(nome) + ' <b>Empreendedora!</b> ♡', 'Esta é a sua área de gestão do negócio dentro do Clube EA. Organize informações, planeje, defina metas e prepare a base para o seu crescimento.', cartaoAssinatura()) +
     '<div class="card"><h3>Sua jornada no Clube EA</h3>' + passosJornada() + '</div>' +
     '<div class="grade" style="margin-top:14px">' + mods.map(m => '<div class="mod ' + m[3] + '">' + ic(m[2], m[3] === 'l' ? 'l' : '') + '<h3>' + m[0] + '</h3><p>' + m[1] + '</p>' +
@@ -522,7 +521,7 @@ async function telaJornada(sd) {
       passosJornada() + '<div class="card" style="margin-top:14px"><h3>Resumo enviado</h3>' + [1, 2, 3, 4].map(b => '<div class="res"><div class="n">' + BLOCOS[b - 1] + '</div><ul>' + (bl[b] || []).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>').join('') + '</div>';
     return;
   }
-  const { data: j } = await E().from('jornada').select('area:areas(id, nome), recurso:recursos(nome, tipo, descricao)').eq('pessoa_id', S.sit.pessoa).eq('situacao', 'ativo').order('ordem');
+  const { data: j } = await E().from('jornada').select('area:areas(id, nome), recurso:recursos(nome, tipo, descricao, chave)').eq('pessoa_id', S.sit.pessoa).eq('situacao', 'ativo').order('ordem');
   const it = j || [], tr = it.filter(x => x.area), fe = it.filter(x => x.recurso && x.recurso.tipo === 'ferramenta'), pr = it.filter(x => x.recurso && x.recurso.tipo === 'programa');
   const nome = (S.pessoa.nome_social || S.pessoa.nome || '').split(' ')[0];
   const col = (t, ico, cls, desc, lista, link, txt) => '<div class="card">' + ic(ico, cls) + '<h3 style="margin-top:8px">' + t + '</h3><p class="nota">' + desc + '</p>' + lista.map(x => '<div class="ck">☑ ' + esc(x) + '</div>').join('') +
@@ -534,6 +533,7 @@ async function telaJornada(sd) {
     col('Trilhas de Desenvolvimento', 'livro', '', 'Conteúdos, aulas e atividades das áreas definidas para a sua jornada.', tr.map(x => x.area.nome), '#trilhas', 'Acessar Trilhas') +
     col('Ferramentas de Apoio', 'ferramenta', 'l', 'Recursos práticos para planejar, criar, organizar e executar.', fe.map(x => x.recurso.nome), '', '') +
     col('Programas do Clube EA', 'pessoas', '', 'Ações, mentorias e atendimentos para acelerar o seu desenvolvimento.', pr.map(x => x.recurso.nome), '#programas', 'Ver Programas') + '</div>' +
+    (fe.filter(x => FERR[x.recurso.chave]).length ? '<div class="card" style="margin-top:12px"><h3>Abrir ferramentas</h3>' + fe.filter(x => FERR[x.recurso.chave]).map(x => '<a class="bt bt-c bt-s" style="margin:4px" href="' + FERR[x.recurso.chave][0] + '">' + esc(x.recurso.nome) + ' ›</a>').join('') + '</div>' : '') +
     '<div class="banda lar" style="margin-top:16px"><h3>Próximos passos</h3><p>1. Avance nas trilhas liberadas · 2. Realize as atividades propostas · 3. Acompanhe seu progresso no Meu Clube EA.</p><a class="bt bt-r" style="margin-left:auto" href="#trilhas">▷ Iniciar Minha Jornada</a></div>';
 }
 
@@ -836,6 +836,145 @@ async function encerrarEquipe(id) {
   if (error) return alert(error.message); gEquipe();
 }
 iniciar();
+
+/* =================== FERRAMENTAS DA JORNADA =================== */
+const FERR = { plano_negocio: ['#plano', 'Plano de Negócio e Metas', 'grafico'], planejamento_ano: ['#ano', 'Planejamento do Ano', 'calendario'], calendario: ['#calendario', 'Calendário de Conteúdos', 'video'] };
+async function ferrLiberadas() {
+  const { data } = await E().from('jornada').select('recurso:recursos(chave, nome, tipo)').eq('pessoa_id', S.sit.pessoa).eq('situacao', 'ativo').not('recurso_id', 'is', null);
+  const m = {}; (data || []).forEach(x => { if (x.recurso && x.recurso.chave) m[x.recurso.chave] = x.recurso.nome; }); return m;
+}
+const ANO = new Date().getFullYear();
+async function lerPlano(tipo, ano) {
+  const { data } = await E().from('planos').select('*').eq('pessoa_id', S.sit.pessoa).eq('tipo', tipo).eq('ano', ano || ANO).maybeSingle(); return data || { dados: {}, concluido: false };
+}
+async function gravarPlano(tipo, dados, concluido, ano) {
+  return E().from('planos').upsert({ pessoa_id: S.sit.pessoa, tipo, ano: ano || ANO, dados, concluido: !!concluido }, { onConflict: 'pessoa_id,tipo,ano' });
+}
+async function painelModulo(atual) {
+  const lib = await ferrLiberadas(), itens = [['Perfil e Negócio', S.sit.perfil_completo]];
+  const [{ data: pl }, { count: nc }] = await Promise.all([E().from('planos').select('tipo, concluido').eq('pessoa_id', S.sit.pessoa).eq('ano', ANO),
+    E().from('conteudos').select('id', { count: 'exact', head: true }).eq('pessoa_id', S.sit.pessoa).neq('situacao', 'Arquivado')]);
+  const ok = t => (pl || []).some(p => p.tipo === t && p.concluido);
+  if (lib.planejamento_ano) itens.push([lib.planejamento_ano, ok('ano')]); if (lib.plano_negocio) itens.push([lib.plano_negocio, ok('negocio')]); if (lib.calendario) itens.push([lib.calendario, (nc || 0) > 0]);
+  const pct = Math.round(itens.filter(i => i[1]).length * 100 / itens.length);
+  return '<div class="card" style="min-width:250px"><b class="tit" style="color:var(--r2)">Progresso do módulo</b><div class="barra" style="margin:8px 0"><b style="width:' + pct + '%"></b></div><span class="nota">' + pct + '%</span>' +
+    itens.map(i => '<div class="ck" style="' + (i[0] === atual ? 'font-weight:700;color:var(--r3)' : '') + '">' + (i[1] ? '<span class="chip ok" style="margin:0;padding:0 7px">✓</span>' : '○') + ' ' + esc(i[0]) + '</div>').join('') + '</div>';
+}
+async function exigeFerr(chave) {
+  const lib = await ferrLiberadas();
+  if (lib[chave]) return lib;
+  $('tela').innerHTML = cab('Meu Clube EA', esc(FERR[chave][1]), '') + '<div class="card"><p>Esta ferramenta é liberada pela Gestão Geral quando faz parte da sua jornada personalizada.</p><a class="bt bt-c" href="#clube">‹ Voltar ao Meu Clube EA</a></div>';
+  return null;
+}
+function listaCheck(id, itens) { return '<div id="' + id + '">' + itens.map((x, i) => '<label class="ck"><input type="checkbox" data-i="' + i + '"' + (x.feito ? ' checked' : '') + '> <span>' + esc(x.texto) + '</span></label>').join('') + '</div>' +
+  '<div style="display:flex;gap:6px;margin-top:6px"><input id="' + id + '_novo" placeholder="Adicionar…"><button class="bt bt-c bt-s" onclick="addCheck(\'' + id + '\')">+</button></div>'; }
+function addCheck(id) { const v = $(id + '_novo').value.trim(); if (!v) return; $(id).insertAdjacentHTML('beforeend', '<label class="ck"><input type="checkbox" checked> <span>' + esc(v) + '</span></label>'); $(id + '_novo').value = ''; }
+function lerCheck(id) { return [...$(id).querySelectorAll('label')].map(l => ({ texto: l.querySelector('span').textContent, feito: l.querySelector('input').checked })); }
+function rodapeFerr(fn) { return '<div class="msg" id="msgF"></div><div class="rodape-acoes"><a class="bt bt-c" href="#clube">‹ Voltar</a><span><button class="bt bt-c" onclick="' + fn + '(false)">Salvar rascunho</button> <button class="bt bt-l" onclick="' + fn + '(true)">Salvar e continuar ›</button></span></div>'; }
+async function aposSalvar(error, ok) { if (error) return msg('msgF', 'Não foi possível salvar: ' + error.message, 'erro'); if (ok) location.hash = 'clube'; else msg('msgF', 'Rascunho salvo.', 'ok'); }
+
+/* Plano de Negócio e Metas */
+const PN_CAMPOS = [['publico', 'Público-alvo', 'Quem é o meu cliente?', 'pessoas'], ['proposta', 'Proposta de Valor', 'O que torna o meu negócio único?', 'presente'], ['produtos', 'Produtos / Serviços', 'O que eu ofereço?', 'loja'],
+  ['canais', 'Canais de Divulgação', 'Onde e como vendo?', 'megafone'], ['receita', 'Fontes de Receita', 'Como o meu negócio gera renda?', 'moedas'], ['diferenciais', 'Diferenciais', 'O que me destaca no mercado?', 'alvo']];
+const PN_ESTR = ['Fortalecer a presença digital', 'Organizar a gestão financeira', 'Ampliar parcerias e colaborações', 'Participar de eventos do MAP'];
+async function telaPlano() {
+  const lib = await exigeFerr('plano_negocio'); if (!lib) return;
+  const p = await lerPlano('negocio'), d = p.dados || {}, metas = d.metas || [];
+  const estr = d.estrategias || PN_ESTR.map(t => ({ texto: t, feito: false }));
+  $('tela').innerHTML = cab('Meu Clube EA › ' + esc(lib.plano_negocio), 'Plano de Negócio <b>e Metas</b>', 'Estruture o seu negócio, defina estratégias e acompanhe as suas metas com foco em resultados reais.', await painelModulo(lib.plano_negocio)) +
+    '<div class="g2"><div><div class="card"><h3>Meu Plano de Negócio</h3><div class="grade" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">' +
+    PN_CAMPOS.map(c => '<div>' + ic(c[3]) + '<label>' + c[1] + '</label><textarea id="pn_' + c[0] + '" maxlength="600" placeholder="' + c[2] + '">' + esc(d[c[0]] || '') + '</textarea></div>').join('') + '</div></div>' +
+    '<div class="card" style="margin-top:12px"><h3>Minhas Metas</h3><table class="tb" id="pnMetas"><tr><th>Meta</th><th>Indicador</th><th>Prazo</th><th>Situação</th></tr>' + metas.map(linhaMeta).join('') + '</table>' +
+    '<p><button class="bt bt-c bt-s" onclick="document.getElementById(\'pnMetas\').insertAdjacentHTML(\'beforeend\', linhaMeta({}))">+ Adicionar nova meta</button></p></div></div>' +
+    '<div><div class="card"><h3>Estratégias do ano</h3>' + listaCheck('pnEstr', estr) + '</div><div class="card" style="margin-top:12px" id="pnAcomp">' + acompMetas(metas) + '</div>' +
+    '<div class="card" style="margin-top:12px;background:var(--pes)"><h3>Dica, Army!</h3><p class="nota">Mantenha o seu plano atualizado, acompanhe o progresso das suas metas e ajuste as estratégias sempre que for necessário.</p></div></div></div>' + rodapeFerr('salvarPlano');
+}
+function linhaMeta(m) { return '<tr><td><input class="mt_m" value="' + esc(m.meta || '') + '" placeholder="Ex.: Aumentar o faturamento em 20%"></td><td><input class="mt_i" value="' + esc(m.indicador || '') + '" placeholder="Faturamento mensal"></td>' +
+  '<td><input class="mt_p" type="month" value="' + esc(m.prazo || '') + '"></td><td><select class="mt_s">' + ['Pendente', 'Em andamento', 'Concluída'].map(s => '<option' + (s === (m.situacao || 'Pendente') ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></td></tr>'; }
+function acompMetas(metas) {
+  const t = metas.length || 0, c = metas.filter(m => m.situacao === 'Concluída').length, a = metas.filter(m => m.situacao === 'Em andamento').length;
+  return '<h3>Acompanhamento</h3><div class="num">' + (t ? Math.round(c * 100 / t) : 0) + '%</div><p class="nota" style="margin:0">das metas concluídas</p><p class="nota">● Concluídas: ' + c + '<br>● Em andamento: ' + a + '<br>● Pendentes: ' + (t - c - a) + '</p>';
+}
+async function salvarPlano(fim) {
+  const d = {}; PN_CAMPOS.forEach(c => d[c[0]] = $('pn_' + c[0]).value.trim());
+  d.metas = [...document.querySelectorAll('#pnMetas tr')].slice(1).map(tr => ({ meta: tr.querySelector('.mt_m').value.trim(), indicador: tr.querySelector('.mt_i').value.trim(), prazo: tr.querySelector('.mt_p').value, situacao: tr.querySelector('.mt_s').value })).filter(m => m.meta);
+  d.estrategias = lerCheck('pnEstr');
+  if (fim && (PN_CAMPOS.some(c => !d[c[0]]) || !d.metas.length)) return msg('msgF', 'Para concluir, preencha os 6 campos do plano e inclua ao menos uma meta. Você pode salvar como rascunho.', 'erro');
+  $('pnAcomp').innerHTML = acompMetas(d.metas);
+  const { error } = await gravarPlano('negocio', d, fim); aposSalvar(error, fim);
+}
+
+/* Planejamento do Ano */
+const PA_OBJ = ['Crescimento do negócio', 'Organização e gestão', 'Aumento de vendas', 'Fortalecimento da marca', 'Lançamento de produtos/serviços', 'Outro objetivo'];
+const PA_ACOES = ['Organizar a rotina do negócio', 'Definir ações de marketing e divulgação', 'Planejar lançamentos ou campanhas', 'Participar de programas do Clube EA', 'Revisar os resultados a cada trimestre'];
+async function telaAno() {
+  const lib = await exigeFerr('planejamento_ano'); if (!lib) return;
+  const p = await lerPlano('ano'), d = p.dados || {}, obj = d.objetivos || [], metas = (d.metas && d.metas.length ? d.metas : [{}, {}, {}]);
+  const acoes = d.acoes || PA_ACOES.map(t => ({ texto: t, feito: false }));
+  $('tela').innerHTML = cab('Meu Clube EA › ' + esc(lib.planejamento_ano), 'Planejamento <b>do Ano ' + ANO + '</b>', 'Defina seus objetivos, prioridades e ações para o ano. Organize suas metas, estabeleça prazos e mantenha o foco no crescimento do seu negócio.', await painelModulo(lib.planejamento_ano)) +
+    '<div class="g2"><div class="card"><h3>Meus Objetivos para o Ano</h3><div class="ops" style="grid-template-columns:repeat(3,1fr)">' + PA_OBJ.map(o => '<label class="op"><input type="checkbox" class="paObj" value="' + esc(o) + '"' + (obj.indexOf(o) >= 0 ? ' checked' : '') + '>' + esc(o) + '</label>').join('') + '</div>' +
+    '<h3 style="margin-top:16px">Minhas Metas Principais</h3><div id="paMetas">' + metas.map(linhaMetaAno).join('') + '</div><p><button class="bt bt-c bt-s" onclick="document.getElementById(\'paMetas\').insertAdjacentHTML(\'beforeend\', linhaMetaAno({}))">+ Adicionar meta</button></p>' +
+    '<h3 style="margin-top:12px">Minhas Prioridades do Período</h3><textarea id="paPri" maxlength="300" placeholder="Liste as ações mais importantes que você quer focar nos próximos meses.">' + esc(d.prioridades || '') + '</textarea></div>' +
+    '<div><div class="card"><h3>Ações e Próximos Passos</h3>' + listaCheck('paAcoes', acoes) + '</div><div class="card" style="margin-top:12px;background:var(--pes)"><h3>Dica, Army!</h3><p class="nota">Seja realista, defina metas possíveis e que façam sentido para o momento do seu negócio. Você pode revisar o seu planejamento sempre que precisar.</p></div></div></div>' + rodapeFerr('salvarAno');
+}
+function linhaMetaAno(m) { return '<div class="f2" style="grid-template-columns:2fr 1fr;align-items:end"><div><label>Meta</label><input class="pa_m" value="' + esc(m.texto || '') + '" placeholder="Ex.: Aumentar o faturamento em 20%"></div><div><label>Prazo</label><input class="pa_p" type="date" value="' + esc(m.prazo || '') + '"></div></div>'; }
+async function salvarAno(fim) {
+  const d = { objetivos: [...document.querySelectorAll('.paObj:checked')].map(x => x.value), prioridades: $('paPri').value.trim(), acoes: lerCheck('paAcoes'),
+    metas: [...document.querySelectorAll('#paMetas > div')].map(x => ({ texto: x.querySelector('.pa_m').value.trim(), prazo: x.querySelector('.pa_p').value })).filter(m => m.texto) };
+  if (fim && (!d.objetivos.length || !d.metas.length || !d.prioridades)) return msg('msgF', 'Para concluir, marque ao menos um objetivo, escreva uma meta e as prioridades. Você pode salvar como rascunho.', 'erro');
+  const { error } = await gravarPlano('ano', d, fim); aposSalvar(error, fim);
+}
+
+/* Calendário de Conteúdos */
+const REDES = ['Instagram', 'TikTok', 'YouTube', 'WhatsApp', 'Facebook', 'X (Twitter)', 'Kwai', 'Site / Blog', 'Outra'];
+const FORMATOS = ['Post', 'Carrossel', 'Reels / Vídeo curto', 'Stories', 'Vídeo', 'Live', 'Texto', 'Outro'];
+const SITU = ['Ideia', 'Em produção', 'Agendado', 'Publicado'];
+const COR_S = { 'Ideia': 'var(--lil)', 'Em produção': 'var(--pes)', 'Agendado': '#e6f0ff', 'Publicado': '#e5f6ec' };
+const MESN = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+let CAL = { y: new Date().getFullYear(), m: new Date().getMonth(), vista: 'mes', itens: [] };
+async function telaCalendario() {
+  const lib = await exigeFerr('calendario'); if (!lib) return;
+  const ini = new Date(CAL.y, CAL.m, 1), fim = new Date(CAL.y, CAL.m + 1, 0), f = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const [{ data }, idp] = await Promise.all([E().from('conteudos').select('*').eq('pessoa_id', S.sit.pessoa).neq('situacao', 'Arquivado').gte('data', f(ini)).lte('data', f(fim)).order('data'), lerPlano('ideias')]);
+  CAL.itens = data || [];
+  const ideias = (idp.dados || {}).ideias || ['Apresentação do seu negócio', 'Dicas e tutoriais do seu segmento', 'Bastidores da produção', 'Lançamento de produtos/serviços', 'Promoções e novidades', 'Depoimentos de clientes'].map(t => ({ texto: t, feito: false }));
+  let corpo;
+  if (CAL.vista === 'mes') {
+    let h = '<table class="tb" style="table-layout:fixed"><tr>' + ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(x => '<th>' + x + '</th>').join('') + '</tr><tr>';
+    for (let i = 0; i < ini.getDay(); i++) h += '<td></td>';
+    for (let dd = 1; dd <= fim.getDate(); dd++) {
+      const ds = f(new Date(CAL.y, CAL.m, dd)), its = CAL.itens.filter(x => x.data === ds);
+      h += '<td style="height:86px;cursor:pointer" onclick="formConteudo(null,\'' + ds + '\')"><b class="nota">' + dd + '</b>' + its.map(x => '<div onclick="event.stopPropagation();formConteudo(\'' + x.id + '\')" style="background:' + COR_S[x.situacao] + ';border-radius:8px;padding:3px 6px;font-size:12px;margin-top:3px;font-weight:600;color:var(--r2)">' + esc(x.tema) + '</div>').join('') + '</td>';
+      if ((ini.getDay() + dd) % 7 === 0 && dd < fim.getDate()) h += '</tr><tr>';
+    }
+    corpo = h + '</tr></table>';
+  } else corpo = CAL.itens.length ? '<table class="tb"><tr><th>Data</th><th>Tema</th><th>Rede</th><th>Formato</th><th>Situação</th></tr>' + CAL.itens.map(x => '<tr style="cursor:pointer" onclick="formConteudo(\'' + x.id + '\')"><td>' + dataBR(x.data) + '</td><td><b>' + esc(x.tema) + '</b></td><td>' + esc(x.rede || '') + '</td><td>' + esc(x.formato || '') + '</td><td><span class="chip">' + esc(x.situacao) + '</span></td></tr>').join('') + '</table>' : '<p class="nota">Nenhum conteúdo neste mês.</p>';
+  $('tela').innerHTML = cab('Meu Clube EA › ' + esc(lib.calendario), 'Calendário de <b>Conteúdos</b>', 'Planeje, organize e acompanhe as suas publicações. Clique em um dia para incluir um conteúdo.', await painelModulo(lib.calendario)) +
+    '<div class="g2"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><button class="bt bt-c bt-s" onclick="mudarMes(-1)">‹</button> <b class="tit" style="font-size:22px;color:var(--r2)">' + MESN[CAL.m] + ' ' + CAL.y + '</b> <button class="bt bt-c bt-s" onclick="mudarMes(1)">›</button></div>' +
+    '<div><button class="bt bt-s ' + (CAL.vista === 'mes' ? 'bt-r' : 'bt-c') + '" onclick="CAL.vista=\'mes\';telaCalendario()">Mês</button> <button class="bt bt-s ' + (CAL.vista === 'lista' ? 'bt-r' : 'bt-c') + '" onclick="CAL.vista=\'lista\';telaCalendario()">Lista</button> <button class="bt bt-l bt-s" onclick="formConteudo(null)">+ Novo conteúdo</button></div></div>' +
+    '<div style="margin:8px 0">' + SITU.map(s => '<span class="chip" style="background:' + COR_S[s] + '">' + s + '</span>').join('') + '</div>' + corpo + '<div id="formCont"></div></div>' +
+    '<div><div class="card"><h3>Ideias de Conteúdo</h3>' + listaCheck('calIdeias', ideias) + '<p><button class="bt bt-c bt-s" onclick="salvarIdeias()">Salvar ideias</button></p><div class="msg" id="msgId"></div></div>' +
+    '<div class="card" style="margin-top:12px;background:var(--pes)"><h3>Dica, Army!</h3><p class="nota">Use o calendário para manter consistência, variar os formatos (post, reels, vídeo, stories) e alinhar os conteúdos com as suas metas e campanhas do mês.</p></div></div></div>' +
+    '<div class="rodape-acoes"><a class="bt bt-c" href="#clube">‹ Voltar</a></div>';
+}
+function mudarMes(n) { CAL.m += n; if (CAL.m < 0) { CAL.m = 11; CAL.y--; } if (CAL.m > 11) { CAL.m = 0; CAL.y++; } telaCalendario(); }
+function formConteudo(id, data) {
+  const x = id ? CAL.itens.find(i => i.id === id) : { data: data || new Date().toISOString().slice(0, 10), situacao: 'Ideia' };
+  const sel = (cls, ops, v) => '<select id="' + cls + '"><option value="">Selecione</option>' + ops.map(o => '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
+  $('formCont').innerHTML = '<div class="card" style="margin-top:12px;border:2px solid var(--r5)"><h3>' + (id ? 'Editar conteúdo' : 'Novo conteúdo') + '</h3><div class="f2"><div><label>Data</label><input id="ctD" type="date" value="' + esc(x.data) + '"></div>' +
+    '<div><label>Situação</label>' + sel('ctS', SITU, x.situacao) + '</div><div><label>Rede</label>' + sel('ctR', REDES, x.rede) + '</div><div><label>Formato</label>' + sel('ctF', FORMATOS, x.formato) + '</div></div>' +
+    '<label>Tema *</label><input id="ctT" maxlength="80" value="' + esc(x.tema || '') + '" placeholder="Ex.: Lançamento da coleção nova"><label>Ideia / roteiro</label><textarea id="ctI" maxlength="600">' + esc(x.ideia || '') + '</textarea>' +
+    '<p><button class="bt bt-l" onclick="salvarConteudo(\'' + (id || '') + '\')">Salvar</button> ' + (id ? '<button class="bt bt-c" onclick="salvarConteudo(\'' + id + '\',true)">Arquivar</button> ' : '') + '<button class="bt bt-c" onclick="$(\'formCont\').innerHTML=\'\'">Cancelar</button></p><div class="msg" id="msgCt"></div></div>';
+  $('formCont').scrollIntoView({ behavior: 'smooth' });
+}
+async function salvarConteudo(id, arquivar) {
+  const d = { pessoa_id: S.sit.pessoa, data: $('ctD').value, situacao: arquivar ? 'Arquivado' : ($('ctS').value || 'Ideia'), rede: $('ctR').value || null, formato: $('ctF').value || null, tema: $('ctT').value.trim(), ideia: $('ctI').value.trim() };
+  if (!d.data || !d.tema) return msg('msgCt', 'Informe a data e o tema.', 'erro');
+  const { error } = id ? await E().from('conteudos').update(d).eq('id', id) : await E().from('conteudos').insert(d);
+  if (error) return msg('msgCt', 'Não foi possível salvar: ' + error.message, 'erro');
+  const dt = new Date(d.data + 'T12:00:00'); CAL.y = dt.getFullYear(); CAL.m = dt.getMonth(); telaCalendario();
+}
+async function salvarIdeias() { const { error } = await gravarPlano('ideias', { ideias: lerCheck('calIdeias') }, false); msg('msgId', error ? error.message : 'Ideias salvas.', error ? 'erro' : 'ok'); }
 
 </script>
 </body>
