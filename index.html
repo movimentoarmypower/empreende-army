@@ -309,13 +309,13 @@ function desenharMenu() {
   const it = (h, n, t) => '<a href="#' + h + '" data-h="' + h + '">' + (ICONES[n] || '') + t + '</a>';
   let m = '';
   if (S.sit.membro) m += it('clube', 'casa', 'Meu Clube EA') + it('trilhas', 'livro', 'Trilhas e Materiais') + it('diagnostico', 'alvo', 'Diagnóstico e Jornada') + it('programas', 'pessoas', 'Programas') +
-    it('profissionais', 'pessoa', 'Profissionais') + it('solicitacoes', 'documento', 'Solicitações') + it('comunidade', 'rede', 'Comunidade');
+    it('profissionais', 'pessoa', 'Profissionais') + it('solicitacoes', 'documento', 'Solicitações') + it('exchange', 'troca', 'Exchange') + it('comunidade', 'rede', 'Comunidade');
   else if (!equipe() && !S.sit.profissional) m += it('renovar', 'casa', 'Minha assinatura');
   if (S.sit.profissional) m += '<h4>Área do Profissional</h4>' + it('p-perfil', 'pessoa', 'Meu perfil profissional') + it('p-servicos', 'estrela', 'Meus serviços') + it('p-sol', 'documento', 'Solicitações recebidas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
   if (equipe()) {
     m += '<h4>Gestão</h4>' + it('g-painel', 'grafico', 'Painel da Gestão');
     if (S.sit.gestao_diagnosticos > 0) m += it('g-diag', 'alvo', 'Diagnósticos e Jornadas');
-    if (S.sit.gestao_clube > 0) m += it('g-membros', 'pessoas', 'Membros e Assinaturas') + it('g-prof', 'pessoa', 'Profissionais') + it('g-sol', 'documento', 'Solicitações') + it('g-conv', 'conversa', 'Conversas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
+    if (S.sit.gestao_clube > 0) m += it('g-membros', 'pessoas', 'Membros e Assinaturas') + it('g-pedidos', 'sino', 'Pedidos') + it('g-prof', 'pessoa', 'Profissionais') + it('g-sol', 'documento', 'Solicitações') + it('g-exchange', 'troca', 'Exchange') + it('g-conv', 'conversa', 'Conversas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
     if (S.sit.gestao_conteudos > 0) m += it('g-grupos', 'rede', 'Grupos da comunidade');
     if (S.sit.gestao_conteudos > 0) m += it('g-trilhas', 'livro', 'Trilhas e Materiais') + it('g-recursos', 'maleta', 'Ferramentas e Programas') + it('g-perguntas', 'documento', 'Questionário') + it('g-config', 'engrenagem', 'Configurações');
     if (S.sit.gestao_equipe > 0) m += it('g-equipe', 'rede', 'Equipe');
@@ -331,10 +331,10 @@ async function rota() {
   marcarMenu(h); window.scrollTo(0, 0);
   const [nome, arg] = h.split('/');
   const T = { clube: telaClube, perfil: telaPerfil, diagnostico: telaDiagnostico, resumo: telaResumo, trilhas: telaTrilhas, trilha: telaTrilha, programas: telaProgramas, renovar: telaRenovar, plano: telaPlano, ano: telaAno, calendario: telaCalendario, profissionais: telaProfissionais, prof: telaProf, solicitacoes: telaSolicitacoes, 'nova-sol': telaNovaSol, sol: telaSol,
-    comunidade: telaComunidade, grupo: telaGrupo, conversas: telaConversas, conv: telaConv, 'p-perfil': pPerfil, 'p-servicos': pServicos, 'p-sol': pSol,
+    comunidade: telaComunidade, exchange: telaExchange, 'g-pedidos': gPedidos, 'g-exchange': gExchange, grupo: telaGrupo, conversas: telaConversas, conv: telaConv, 'p-perfil': pPerfil, 'p-servicos': pServicos, 'p-sol': pSol,
     'g-prof': gProf, 'g-sol': gSol, 'g-conv': gConv, 'g-grupos': gGrupos,
     'g-painel': gPainel, 'g-diag': gDiag, 'g-analise': gAnalise, 'g-liberar': gLiberar, 'g-membros': gMembros, 'g-trilhas': gTrilhas, 'g-area': gArea, 'g-recursos': gRecursos, 'g-perguntas': gPerguntas, 'g-config': gConfig, 'g-equipe': gEquipe };
-  const membroSo = ['clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas', 'plano', 'ano', 'calendario', 'nova-sol', 'conversas'];
+  const membroSo = ['clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas', 'plano', 'ano', 'calendario', 'nova-sol', 'conversas', 'exchange'];
   const participa = ['profissionais', 'prof', 'solicitacoes', 'sol', 'comunidade', 'grupo', 'conv'];
   if (participa.indexOf(nome) >= 0 && !(S.sit.membro || S.sit.profissional || equipe())) return telaRenovar();
   if (['p-perfil', 'p-servicos', 'p-sol'].indexOf(nome) >= 0 && !S.sit.profissional) return telaRenovar();
@@ -596,16 +596,92 @@ async function concluirEtapa(et, area) {
   window.__etapa = null; telaTrilha(area);
 }
 
-/* ---------- Programas ---------- */
+/* ---------- Programas e pedidos ---------- */
+const TIPOS_PED = { analise_rede: 'Análise de rede social', analise_negocio: 'Análise de negócio', analise_precificacao: 'Análise de precificação', socorro_namjoon: 'Socorro Namjoon (mentoria)',
+  ea_ta_on: 'E.A. Tá ON (fila da consultoria coletiva)', permission_to_dance: 'Permission To Dance (assessoria)', mediacao_exchange: 'Mediação do Exchange', outra: 'Outra ajuda' };
+const PROG_TIPO = { 'Socorro Namjoon': 'socorro_namjoon', 'E.A. Tá ON': 'ea_ta_on', 'Permission To Dance': 'permission_to_dance' };
+const SIT_PED = { aberto: ['Aberto', 'l'], em_atendimento: ['Em atendimento', ''], respondido: ['Respondido', 'ok'], cancelado: ['Cancelado', ''] };
+const chipPed = s => '<span class="chip ' + SIT_PED[s][1] + '">' + SIT_PED[s][0] + '</span>';
 async function telaProgramas() {
-  const [{ data: rc }, { data: j }] = await Promise.all([E().from('recursos').select('*').eq('tipo', 'programa').eq('situacao', 'ativo').order('ordem'),
-    E().from('jornada').select('recurso_id').eq('pessoa_id', S.sit.pessoa).eq('situacao', 'ativo').not('recurso_id', 'is', null)]);
-  const lib = (j || []).map(x => x.recurso_id);
-  $('tela').innerHTML = cab('Meu Clube EA › Pedidos e Programas', 'Pedidos e Programas do <b>Empreende Army</b>', 'Conheça os programas, serviços e ações de apoio ao seu desenvolvimento empreendedor.') +
-    '<div class="grade">' + (rc || []).map(r => '<div class="card">' + ic(r.nome === 'Exchange' ? 'troca' : 'pessoas', 'l') + '<h3 style="margin-top:8px">' + esc(r.nome) + '</h3>' +
-      (lib.indexOf(r.id) >= 0 ? '<span class="chip ok">✓ Indicado na sua jornada</span>' : '') + '<p class="nota" style="font-size:14px">' + esc(r.descricao || '') + '</p></div>').join('') + '</div>' +
-    '<div class="aviso" style="margin-top:14px">Você tem direito a <b>uma análise gratuita de cada tipo por ano</b> (rede social, negócio e precificação). Para serviços especializados, use o <a href="#profissionais">Catálogo de Profissionais</a>; para dúvidas, <a href="#conversas">fale com a Gestão</a>.</div>';
+  const ano = new Date().getFullYear();
+  const [{ data: rc }, { data: j }, { data: pd }, { data: mt }] = await Promise.all([E().from('recursos').select('*').eq('tipo', 'programa').eq('situacao', 'ativo').order('ordem'),
+    E().from('jornada').select('recurso_id').eq('pessoa_id', S.sit.pessoa).eq('situacao', 'ativo').not('recurso_id', 'is', null),
+    E().from('pedidos').select('*').eq('pessoa_id', S.sit.pessoa).order('criado_em', { ascending: false }), E().from('mentorias').select('ativa_ate').eq('pessoa_id', S.sit.pessoa).maybeSingle()]);
+  const lib = (j || []).map(x => x.recurso_id), ps = pd || [], mentoria = mt && mt.ativa_ate >= new Date().toISOString().slice(0, 10);
+  const usou = t => ps.some(p => p.tipo === t && p.ano === ano && p.situacao !== 'cancelado');
+  const acao = r => r.nome === 'Exchange' ? '<a class="bt bt-l bt-s" href="#exchange">Acessar ›</a>' : (r.nome === 'Permission To Dance' ? '<a class="bt bt-r bt-s" href="#profissionais">Ver profissionais ›</a> ' : '') +
+    (PROG_TIPO[r.nome] ? '<button class="bt bt-c bt-s" onclick="abrirPedido(\'' + PROG_TIPO[r.nome] + '\')">' + (r.nome === 'E.A. Tá ON' ? 'Entrar na fila' : 'Fazer um pedido') + '</button>' : '');
+  $('tela').innerHTML = cab('Meu Clube EA › Pedidos e Programas', 'Pedidos e Programas do <b>Empreende Army</b>', 'Acesse os programas, serviços e ações de apoio ao seu desenvolvimento empreendedor.') +
+    '<div class="grade">' + (rc || []).map(r => '<div class="card">' + ic(r.nome === 'Exchange' ? 'troca' : (r.nome === 'Permission To Dance' ? 'maleta' : 'pessoas'), 'l') + '<h3 style="margin-top:8px">' + esc(r.nome) + '</h3>' +
+      (lib.indexOf(r.id) >= 0 ? '<span class="chip ok">✓ Indicado na sua jornada</span>' : '') + '<p class="nota" style="font-size:14px">' + esc(r.descricao || '') + '</p>' + acao(r) + '</div>').join('') + '</div>' +
+    '<div class="card" style="margin-top:14px"><h3>Análises gratuitas</h3><p class="nota">Você tem direito a <b>uma análise gratuita de cada tipo por ano</b>' + (mentoria ? '. Com a sua mentoria ativa, você pode pedir outras.' : '. Depois disso, novas análises ficam disponíveis com a mentoria ativa.') + '</p><div class="grade">' +
+      ['analise_rede', 'analise_negocio', 'analise_precificacao'].map(t => '<div class="mod ' + (usou(t) && !mentoria ? '' : 'l') + '"><h3>' + TIPOS_PED[t].replace('Análise de ', 'Análise de<br>') + '</h3>' +
+        (usou(t) && !mentoria ? '<span class="chip">✓ Usada em ' + ano + '</span>' : '<button class="bt bt-l bt-s" onclick="abrirPedido(\'' + t + '\')">Pedir análise</button>') + '</div>').join('') + '</div></div>' +
+    '<div id="formPed"></div>' +
+    '<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Meus pedidos</h3><button class="bt bt-c bt-s" onclick="abrirPedido(\'outra\')">+ Outro pedido de ajuda</button></div>' +
+    (ps.length ? ps.map(p => '<div class="item"><div style="flex:1"><b>' + esc(TIPOS_PED[p.tipo]) + '</b> <span class="nota">· ' + esc(p.codigo) + ' · ' + dataBR(p.criado_em) + '</span> ' + chipPed(p.situacao) +
+      '<small style="white-space:pre-line">' + esc(p.descricao) + '</small>' + (p.resposta ? '<div class="aviso" style="margin-top:6px;background:var(--lil);border-color:var(--borda);color:var(--texto)"><b>Resposta da equipe:</b><br><span style="white-space:pre-line">' + esc(p.resposta) + '</span></div>' : '') + '</div>' +
+      (p.situacao === 'aberto' ? '<button class="bt bt-c bt-s" onclick="cancelarPedido(\'' + p.id + '\')">Cancelar</button>' : '') + '</div>').join('') : '<p class="nota">Nenhum pedido ainda.</p>') + '</div>';
 }
+function abrirPedido(t) {
+  const ajuda = { analise_rede: 'Informe o @ ou o link das suas redes e o que você quer melhorar.', analise_negocio: 'Conte o momento do seu negócio e o que você quer que seja analisado.', analise_precificacao: 'Liste os produtos ou serviços, custos que você conhece e os preços atuais.',
+    ea_ta_on: 'Conte o desafio que você quer levar para a consultoria coletiva. Você entra na fila da próxima turma (mínimo de 5 pessoas).' }[t] || 'Descreva o que você precisa.';
+  $('formPed').innerHTML = '<div class="card" style="margin-top:14px;border:2px solid var(--r5)"><h3>' + esc(TIPOS_PED[t]) + '</h3><p class="nota">' + ajuda + '</p><textarea id="pdD" maxlength="3000" style="min-height:120px"></textarea>' +
+    '<label>Links (opcional)</label><input id="pdL" placeholder="https://…"><p><button class="bt bt-l" onclick="enviarPedido2(\'' + t + '\')">Enviar pedido</button> <button class="bt bt-c" onclick="$(\'formPed\').innerHTML=\'\'">Cancelar</button></p><div class="msg" id="msgPd"></div></div>';
+  $('formPed').scrollIntoView({ behavior: 'smooth' });
+}
+async function enviarPedido2(t) {
+  const d = { pessoa_id: S.sit.pessoa, tipo: t, descricao: $('pdD').value.trim(), links: $('pdL').value.trim() || null };
+  if (d.descricao.length < 5) return msg('msgPd', 'Descreva o seu pedido.', 'erro');
+  const { error } = await E().from('pedidos').insert(d);
+  if (error) return msg('msgPd', /row-level|policy/i.test(error.message) ? 'Você já usou a análise gratuita deste tipo neste ano. Novas análises ficam disponíveis com a mentoria ativa.' : error.message, 'erro');
+  telaProgramas();
+}
+async function cancelarPedido(id) { if (!confirm('Cancelar este pedido?')) return; const { error } = await E().rpc('cancelar_pedido', { p_id: id }); if (error) return alert(error.message); telaProgramas(); }
+
+/* ---------- Exchange ---------- */
+const CAT_EX = { produto: 'Produto', servico: 'Serviço', conhecimento: 'Conhecimento', parceria: 'Parceria' };
+let EX = { aba: 'mural', filtro: '' };
+async function telaExchange() {
+  const [{ data: of }, { data: pr }] = await Promise.all([E().from('exchange_ofertas').select('*').order('criado_em', { ascending: false }).limit(300), E().from('exchange_propostas').select('*').order('criado_em', { ascending: false })]);
+  const ofs = of || [], prs = pr || [], minhas = ofs.filter(o => o.pessoa_id === S.sit.pessoa), mural = ofs.filter(o => o.situacao === 'ativa' && o.pessoa_id !== S.sit.pessoa && (!EX.filtro || o.tipo === EX.filtro));
+  const ns = await nomesDe(ofs.map(o => o.pessoa_id).concat(prs.map(p => p.proponente_id)));
+  const nome = id => esc((ns[id] || {}).nome || '') + (ns[id] && ns[id].negocio ? ' <span class="nota">· ' + esc(ns[id].negocio) + '</span>' : '');
+  const tagT = t => '<span class="chip ' + (t === 'oferco' ? 'l' : '') + '">' + (t === 'oferco' ? 'Ofereço' : 'Procuro') + '</span>';
+  let corpo = '';
+  if (EX.aba === 'mural') corpo = '<div style="margin-bottom:10px"><button class="bt bt-s ' + (!EX.filtro ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'\';telaExchange()">Todas</button> <button class="bt bt-s ' + (EX.filtro === 'oferco' ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'oferco\';telaExchange()">Ofereço</button> <button class="bt bt-s ' + (EX.filtro === 'procuro' ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'procuro\';telaExchange()">Procuro</button></div>' +
+    '<div class="grade">' + (mural.length ? mural.map(o => { const ja = prs.find(p => p.oferta_id === o.id && p.proponente_id === S.sit.pessoa && ['enviada', 'aceita'].indexOf(p.situacao) >= 0);
+      return '<div class="card">' + tagT(o.tipo) + '<span class="chip">' + CAT_EX[o.categoria] + '</span><h3 style="margin-top:8px">' + esc(o.titulo) + '</h3><p class="nota" style="font-size:14px;white-space:pre-line">' + esc(o.descricao) + '</p>' +
+        (o.valor_referencia ? '<p class="nota"><b>Valor de referência:</b> ' + esc(o.valor_referencia) + '</p>' : '') + '<p class="nota">' + nome(o.pessoa_id) + '</p>' +
+        (ja ? '<span class="chip ok">✓ Proposta ' + (ja.situacao === 'aceita' ? 'aceita' : 'enviada') + '</span>' : (S.sit.membro ? '<button class="bt bt-r bt-s" onclick="propor(\'' + o.id + '\')">Propor troca</button>' : '')) +
+        (S.sit.gestao_clube >= 2 ? ' <button class="bt bt-c bt-s" onclick="tirarOferta(\'' + o.id + '\')">Tirar do ar</button>' : '') + '<div id="prop_' + o.id + '"></div></div>'; }).join('') : '<p class="nota">Nenhuma oferta no momento.</p>') + '</div>';
+  else if (EX.aba === 'minhas') corpo = (S.sit.membro ? '<div class="card"><h3>Nova oferta</h3><div class="f2"><div><label>Tipo</label><select id="exT"><option value="oferco">Ofereço</option><option value="procuro">Procuro</option></select></div><div><label>Categoria</label><select id="exC">' +
+      Object.keys(CAT_EX).map(k => '<option value="' + k + '">' + CAT_EX[k] + '</option>').join('') + '</select></div></div><label>Título *</label><input id="exTi" maxlength="100"><label>Descrição *</label><textarea id="exD" maxlength="2000"></textarea>' +
+      '<label>Valor de referência (para a equivalência)</label><input id="exV" placeholder="Ex.: equivale a R$ 150"><p><button class="bt bt-l" onclick="novaOferta()">Publicar no Exchange</button></p><div class="msg" id="msgEx"></div></div>' : '') +
+    minhas.map(o => '<div class="card" style="margin-top:12px">' + tagT(o.tipo) + ' <b class="tit" style="color:var(--r2);font-size:18px">' + esc(o.titulo) + '</b> <span class="chip">' + (o.situacao === 'ativa' ? 'Ativa' : (o.situacao === 'removida' ? 'Removida pela gestão' : 'Encerrada')) + '</span>' +
+      (o.situacao === 'ativa' ? ' <button class="bt bt-c bt-s" onclick="encerrarOferta(\'' + o.id + '\')">Encerrar</button>' : '') + '<h4 style="margin:10px 0 4px;color:var(--r3)">Propostas recebidas</h4>' +
+      (prs.filter(p => p.oferta_id === o.id).map(p => '<div class="item"><div style="flex:1"><b>' + nome(p.proponente_id) + '</b><small style="white-space:pre-line">' + esc(p.mensagem) + (p.em_troca ? '\nEm troca: ' + esc(p.em_troca) : '') + '</small>' + (p.acordo ? '<small><b>Acordo:</b> ' + esc(p.acordo) + '</small>' : '') + '</div>' +
+        (p.situacao === 'enviada' ? '<span><button class="bt bt-r bt-s" onclick="decidir(\'' + p.id + '\',true)">Aceitar</button> <button class="bt bt-c bt-s" onclick="decidir(\'' + p.id + '\',false)">Recusar</button></span>' :
+          '<span>' + (p.situacao === 'aceita' ? '<span class="chip ok">Aceita</span> <button class="bt bt-c bt-s" onclick="verContato(\'' + p.id + '\',this)">Ver contato</button>' : '<span class="chip">' + (p.situacao === 'recusada' ? 'Recusada' : 'Cancelada') + '</span>') + '</span>') + '</div>').join('') || '<p class="nota">Nenhuma proposta ainda.</p>') + '</div>').join('');
+  else corpo = '<div class="card"><h3>Propostas que enviei</h3>' + (prs.filter(p => p.proponente_id === S.sit.pessoa).map(p => { const o = ofs.find(x => x.id === p.oferta_id) || {};
+      return '<div class="item"><div style="flex:1"><b>' + esc(o.titulo || 'Oferta') + '</b> <span class="nota">de ' + nome(o.pessoa_id) + '</span><small>' + esc(p.mensagem) + '</small>' + (p.acordo ? '<small><b>Acordo:</b> ' + esc(p.acordo) + '</small>' : '') + '</div>' +
+        (p.situacao === 'aceita' ? '<span class="chip ok">Aceita</span> <button class="bt bt-c bt-s" onclick="verContato(\'' + p.id + '\',this)">Ver contato</button>' : '<span class="chip">' + ({ enviada: 'Aguardando resposta', recusada: 'Recusada', cancelada: 'Cancelada' })[p.situacao] + '</span>') + '</div>'; }).join('') || '<p class="nota">Nenhuma proposta enviada.</p>') + '</div>';
+  $('tela').innerHTML = cab('Meu Clube EA › Exchange', '<b>Exchange</b> · Colaboração e Troca', 'Troca de produtos, serviços e conhecimentos entre membros, com equivalência de valores, e formação de parcerias. O contato é liberado somente após o aceite.') +
+    '<div class="abas" style="grid-template-columns:repeat(3,1fr)">' + [['mural', 'Ofertas do Clube'], ['minhas', 'Minhas ofertas'], ['enviadas', 'Propostas que enviei']].map(a => '<button class="' + (EX.aba === a[0] ? 'ativo' : '') + '" onclick="EX.aba=\'' + a[0] + '\';telaExchange()">' + a[1] + '</button>').join('') + '</div>' + corpo +
+    '<div class="g2" style="margin-top:14px;grid-template-columns:1fr 1fr"><div class="card"><h3>Responsabilidades nas trocas</h3><p class="nota">✓ Descrever as ofertas com clareza.<br>✓ Cumprir o que foi acordado.<br>✓ Tratar o outro participante com respeito.<br>✓ Registrar por escrito o combinado.<br>✓ Resolver ajustes entre as partes, acionando a gestão (mediação do Exchange, em Programas) só quando necessário.</p></div>' +
+    '<div class="card" style="background:var(--pes)"><h3>O que o Exchange não é</h3><p class="nota">Não é uma plataforma em que o MAP vende serviços dos participantes, não é garantia de contratação e não é um serviço gratuito de execução prestado pela equipe do MAP. É uma rede estruturada de colaboração entre membros. Não há cobrança por troca.</p></div></div>';
+}
+function propor(id) { $('prop_' + id).innerHTML = '<label>Sua proposta *</label><textarea id="pp_m' + id + '" maxlength="2000"></textarea><label>O que você oferece em troca</label><input id="pp_t' + id + '"><p><button class="bt bt-l bt-s" onclick="enviarProposta(\'' + id + '\')">Enviar proposta</button></p>'; }
+async function enviarProposta(id) { const m = $('pp_m' + id).value.trim(); if (m.length < 5) return; const { error } = await E().from('exchange_propostas').insert({ oferta_id: id, proponente_id: S.sit.pessoa, mensagem: m, em_troca: $('pp_t' + id).value.trim() || null }); if (error) return alert(error.message); telaExchange(); }
+async function novaOferta() {
+  const d = { pessoa_id: S.sit.pessoa, tipo: $('exT').value, categoria: $('exC').value, titulo: $('exTi').value.trim(), descricao: $('exD').value.trim(), valor_referencia: $('exV').value.trim() || null };
+  if (d.titulo.length < 3 || d.descricao.length < 5) return msg('msgEx', 'Preencha título e descrição.', 'erro');
+  const { error } = await E().from('exchange_ofertas').insert(d); if (error) return msg('msgEx', error.message, 'erro'); telaExchange();
+}
+async function decidir(id, ok) { const acordo = ok ? prompt('Acordo (escopo, prazo e entregas) — opcional, fica registrado:', '') : null; if (ok && acordo === null) return; const { error } = await E().rpc('decidir_proposta', { p_id: id, p_aceitar: ok, p_acordo: acordo }); if (error) return alert(error.message); telaExchange(); }
+async function verContato(id, b) { const { data, error } = await E().rpc('exchange_contato', { p_proposta: id }); if (error) return alert(error.message); const c = (data || [])[0] || {}; b.outerHTML = '<span class="nota"><b>' + esc(c.nome) + '</b> · ' + esc(c.email || '') + (c.whatsapp ? ' · WhatsApp ' + esc(c.whatsapp) : '') + (c.instagram ? ' · ' + esc(c.instagram) : '') + '</span>'; }
+async function encerrarOferta(id) { const { error } = await E().rpc('moderar_exchange', { p_id: id, p_acao: 'encerrar', p_motivo: null }); if (error) return alert(error.message); telaExchange(); }
+async function tirarOferta(id) { const m = prompt('Motivo (fica registrado):', ''); if (m === null) return; const { error } = await E().rpc('moderar_exchange', { p_id: id, p_acao: 'remover', p_motivo: m || null }); if (error) return alert(error.message); location.hash.indexOf('g-exchange') >= 0 ? gExchange() : telaExchange(); }
 
 /* =================== GESTÃO =================== */
 async function gPainel() {
@@ -699,13 +775,14 @@ async function gMembros() {
   const u = await unidEA(), hoje = new Date().toISOString().slice(0, 10);
   const { data } = await N().from('vinculos').select('id, pessoa_id, inicio, fim, situacao, pessoa:pessoas(nome, codigo_map)').eq('unidade_id', u).eq('funcao', 'membro_clube').order('fim', { ascending: false });
   const vs = data || [], ids = [...new Set(vs.map(v => v.pessoa_id))];
-  const [{ data: ct }, { data: pf }] = await Promise.all([ids.length ? N().from('contatos').select('pessoa_id, valor').in('pessoa_id', ids).eq('tipo', 'email').eq('situacao', 'ativo') : { data: [] }, ids.length ? E().from('perfis').select('pessoa_id, negocio') .in('pessoa_id', ids) : { data: [] }]);
-  const em = {}, ng = {}; (ct || []).forEach(c => em[c.pessoa_id] = c.valor); (pf || []).forEach(c => ng[c.pessoa_id] = c.negocio);
+  const [{ data: ct }, { data: pf }, { data: mts }] = await Promise.all([ids.length ? N().from('contatos').select('pessoa_id, valor').in('pessoa_id', ids).eq('tipo', 'email').eq('situacao', 'ativo') : { data: [] }, ids.length ? E().from('perfis').select('pessoa_id, negocio') .in('pessoa_id', ids) : { data: [] }, E().from('mentorias').select('pessoa_id, ativa_ate')]);
+  const em = {}, ng = {}, mt = {}; (ct || []).forEach(c => em[c.pessoa_id] = c.valor); (pf || []).forEach(c => ng[c.pessoa_id] = c.negocio); (mts || []).forEach(c => mt[c.pessoa_id] = c.ativa_ate);
   const st = v => v.situacao !== 'ativo' ? '<span class="chip">Encerrada</span>' : (!v.fim || v.fim >= hoje ? '<span class="chip ok">Ativa</span>' : '<span class="chip l">Vencida</span>');
   $('tela').innerHTML = cab('Gestão Geral › Membros e Assinaturas', 'Membros e <b>Assinaturas</b>', 'As assinaturas entram sozinhas quando o Mercado Pago confirma o pagamento. Use o ajuste manual só para cortesias ou correções; o motivo fica registrado.') +
-    '<div class="card"><table class="tb"><tr><th>Membro</th><th>E-mail</th><th>Negócio</th><th>Desde</th><th>Válida até</th><th>Situação</th></tr>' +
+    '<div class="card"><table class="tb"><tr><th>Membro</th><th>E-mail</th><th>Negócio</th><th>Desde</th><th>Válida até</th><th>Situação</th><th>Mentoria</th></tr>' +
     (vs.length ? vs.map(v => '<tr><td><b>' + esc(v.pessoa ? v.pessoa.nome : '') + '</b><br><span class="nota">' + esc(v.pessoa ? v.pessoa.codigo_map : '') + '</span></td><td>' + esc(em[v.pessoa_id] || '') + '</td><td>' + esc(ng[v.pessoa_id] || '—') +
-      '</td><td>' + dataBR(v.inicio) + '</td><td>' + dataBR(v.fim) + '</td><td>' + st(v) + '</td></tr>').join('') : '<tr><td colspan="6" class="nota">Nenhum membro ainda. Os membros aparecem aqui quando o pagamento é confirmado.</td></tr>') + '</table></div>' +
+      '</td><td>' + dataBR(v.inicio) + '</td><td>' + dataBR(v.fim) + '</td><td>' + st(v) + '</td><td>' + (mt[v.pessoa_id] && mt[v.pessoa_id] >= hoje ? '<span class="chip ok">até ' + dataBR(mt[v.pessoa_id]) + '</span>' : '—') +
+      (S.sit.gestao_clube >= 2 ? '<br><a class="nota" href="#" onclick="definirMentoria(\'' + v.pessoa_id + '\');return false">Definir</a>' : '') + '</td></tr>').join('') : '<tr><td colspan="7" class="nota">Nenhum membro ainda. Os membros aparecem aqui quando o pagamento é confirmado.</td></tr>') + '</table></div>' +
     (S.sit.gestao_clube >= 3 ? '<div class="card" style="margin-top:14px"><h3>Ajuste manual de assinatura</h3><div class="f2"><div><label>E-mail</label><input id="ajEmail" type="email"></div><div><label>Nome</label><input id="ajNome"></div>' +
       '<div><label>Válida até</label><input id="ajAte" type="date"></div><div><label>Motivo (obrigatório)</label><input id="ajMot" placeholder="Ex.: cortesia de parceria, correção de pagamento"></div></div>' +
       '<p><button class="bt bt-r" onclick="ajustar()">Salvar ajuste</button></p><div class="msg" id="msgAj"></div></div>' : '');
@@ -1234,6 +1311,32 @@ async function gGrupos() {
 }
 async function salvarGrupo(id) { const { error } = await E().from('grupos').update({ nome: $('gn_' + id).value.trim(), descricao: $('gd_' + id).value.trim(), ordem: +$('go_' + id).value || 0, quem_publica: $('gq_' + id).value, situacao: $('gs_' + id).value }).eq('id', id); msg('msgGr', error ? error.message : 'Grupo salvo.', error ? 'erro' : 'ok'); }
 async function novoGrupo() { if (!$('ngN').value.trim()) return; const { error } = await E().from('grupos').insert({ nome: $('ngN').value.trim(), descricao: $('ngD').value.trim(), quem_publica: $('ngQ').value, ordem: 99 }); if (error) return alert(error.message); gGrupos(); }
+
+/* ---------- Gestão: pedidos, Exchange, mentoria ---------- */
+let GP = { sit: 'aberto' };
+async function gPedidos() {
+  let q = E().from('pedidos').select('*').order('criado_em', { ascending: false }).limit(300); if (GP.sit) q = q.eq('situacao', GP.sit);
+  const { data } = await q, ns = await nomesDe((data || []).map(p => p.pessoa_id));
+  $('tela').innerHTML = cab('Gestão Geral › Pedidos', 'Pedidos aos <b>programas</b>', 'Análises gratuitas, Socorro Namjoon, fila do E.A. Tá ON, Permission To Dance, mediação do Exchange e outros pedidos de ajuda. Quando você responde, a empreendedora recebe um e-mail.') +
+    '<div style="margin-bottom:10px">' + [['aberto', 'Abertos'], ['em_atendimento', 'Em atendimento'], ['respondido', 'Respondidos'], ['', 'Todos']].map(f => '<button class="bt bt-s ' + (GP.sit === f[0] ? 'bt-r' : 'bt-c') + '" onclick="GP.sit=\'' + f[0] + '\';gPedidos()">' + f[1] + '</button> ').join('') + '</div>' +
+    ((data || []).length ? data.map(p => '<div class="card" style="margin-top:10px"><b>' + esc(TIPOS_PED[p.tipo]) + '</b> <span class="nota">· ' + esc(p.codigo) + ' · ' + dataBR(p.criado_em) + ' · ' + esc((ns[p.pessoa_id] || {}).nome || '') + ' (' + esc((ns[p.pessoa_id] || {}).negocio || '') + ')</span> ' + chipPed(p.situacao) +
+      '<p style="white-space:pre-line">' + esc(p.descricao) + '</p>' + (p.links ? '<p class="nota">Links: ' + esc(p.links) + '</p>' : '') +
+      (['respondido', 'cancelado'].indexOf(p.situacao) < 0 ? '<textarea id="rp_' + p.id + '" placeholder="Resposta para a empreendedora">' + esc(p.resposta || '') + '</textarea><p><button class="bt bt-r bt-s" onclick="responderPed(\'' + p.id + '\',\'respondido\')">Responder</button> ' +
+        (p.situacao === 'aberto' ? '<button class="bt bt-c bt-s" onclick="responderPed(\'' + p.id + '\',\'em_atendimento\')">Marcar em atendimento</button>' : '') + '</p>' : (p.resposta ? '<div class="aviso" style="background:var(--lil);border-color:var(--borda);color:var(--texto)"><b>Resposta:</b> ' + esc(p.resposta) + '</div>' : '')) + '</div>').join('') : '<div class="card"><p class="nota">Nenhum pedido nesta situação.</p></div>');
+}
+async function responderPed(id, sit) { const { error } = await E().rpc('responder_pedido', { p_id: id, p_situacao: sit, p_resposta: $('rp_' + id).value }); if (error) return alert(error.message); gPedidos(); }
+async function gExchange() {
+  const { data } = await E().from('exchange_ofertas').select('*').order('criado_em', { ascending: false }).limit(300), ns = await nomesDe((data || []).map(o => o.pessoa_id));
+  $('tela').innerHTML = cab('Gestão Geral › Exchange', 'Moderação do <b>Exchange</b>', 'Tire do ar o que não segue as regras. O motivo fica registrado.') +
+    '<div class="card"><table class="tb"><tr><th>Oferta</th><th>Membro</th><th>Data</th><th>Situação</th><th></th></tr>' + ((data || []).length ? data.map(o => '<tr><td><b>' + (o.tipo === 'oferco' ? 'Ofereço: ' : 'Procuro: ') + esc(o.titulo) + '</b><br><span class="nota">' + esc(o.descricao).slice(0, 160) + '</span></td><td>' + esc((ns[o.pessoa_id] || {}).nome || '') + '</td><td>' + dataBR(o.criado_em) + '</td><td>' + esc(o.situacao) + (o.motivo_remocao ? '<br><span class="nota">' + esc(o.motivo_remocao) + '</span>' : '') + '</td><td>' +
+      (o.situacao === 'ativa' && S.sit.gestao_clube >= 2 ? '<button class="bt bt-c bt-s" onclick="tirarOferta(\'' + o.id + '\')">Tirar do ar</button>' : '') + '</td></tr>').join('') : '<tr><td colspan="5" class="nota">Nenhuma oferta ainda.</td></tr>') + '</table></div>';
+}
+async function definirMentoria(pid, nome) {
+  const ate = prompt('Mentoria ativa até (AAAA-MM-DD). Deixe vazio para encerrar hoje:', ''); if (ate === null) return;
+  const v = ate.trim() || new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return alert('Use o formato AAAA-MM-DD.');
+  const { error } = await E().from('mentorias').upsert({ pessoa_id: pid, ativa_ate: v, atualizado_por: S.sit.pessoa }, { onConflict: 'pessoa_id' }); if (error) return alert(error.message); gMembros();
+}
 
 </script>
 </body>
