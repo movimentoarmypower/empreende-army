@@ -272,11 +272,11 @@ async function enviarCodigo() {
   const email = $('email').value.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return msg('msgLogin', 'Informe um e-mail válido.', 'erro');
   $('btCod').disabled = true; msg('msgLogin', 'Enviando…');
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: 'https://movimentoarmypower.github.io/empreende-army/' } });
   $('btCod').disabled = false;
   if (error) return msg('msgLogin', 'Não foi possível enviar o código. Aguarde um minuto e tente de novo.', 'erro');
   $('lgEmail').classList.add('oculto'); $('lgCod').classList.remove('oculto');
-  msg('msgLogin', 'Enviamos um código para ' + email + '. Confira também o spam.', 'ok'); $('codigo').focus();
+  msg('msgLogin', 'Enviamos um e-mail para ' + email + '. Clique no link "Entrar" que vem nele (confira também o spam). Se vier um código, digite-o abaixo.', 'ok'); $('codigo').focus();
 }
 async function confirmarCodigo() {
   const token = $('codigo').value.replace(/\D/g, '');
