@@ -149,6 +149,7 @@ footer{text-align:center;font-size:12.5px;color:var(--suave);padding:18px;border
 .pf-tile span{background:rgba(0,0,0,.35);border-radius:8px;padding:3px 8px}
 .pf-band{margin-top:14px;background:linear-gradient(90deg,#fff1e6,#fde7f3);border:1px solid #fbcfa5;border-radius:20px;padding:16px 22px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}.pf-band h3{margin:0;color:var(--r2)}.pf-band p{margin:0;flex:1;min-width:260px}.pf-band a{color:var(--r3);font-weight:800}
 @media(max-width:980px){.pf-hero{grid-template-columns:1fr}.pf-foto{width:100%;max-width:260px}.pf-g3,.pf-g2{grid-template-columns:1fr}}
+.up{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.up-prev{width:86px;height:86px;border-radius:16px;background:var(--lil);display:grid;place-items:center;overflow:hidden;border:1px solid var(--borda);font-size:11px;color:var(--suave);text-align:center}.up-prev.r{border-radius:50%}.up-prev img{width:100%;height:100%;object-fit:cover}
 </style>
 </head>
 <body>
@@ -379,7 +380,7 @@ function desenharMenu() {
   if (S.sit.membro || equipe()) m += it('clube', 'casa', 'Meu Clube EA') + it('trilhas', 'livro', 'Trilhas e Materiais') + it('diagnostico', 'alvo', 'Diagnóstico e Jornada') + it('programas', 'pessoas', 'Programas') +
     it('profissionais', 'pessoa', 'Profissionais') + it('solicitacoes', 'documento', 'Solicitações') + it('historico', 'documento', 'Histórico de atendimentos') + it('exchange', 'troca', 'Exchange') + it('comunidade', 'rede', 'Comunidade');
   else if (!equipe() && !S.sit.profissional) m += it('renovar', 'casa', 'Minha assinatura');
-  if (S.sit.profissional) m += '<h4>Área do Profissional</h4>' + it('p-perfil', 'pessoa', 'Meu perfil profissional') + it('p-servicos', 'estrela', 'Meus serviços') + it('p-sol', 'documento', 'Solicitações recebidas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
+  if (S.sit.profissional || equipe()) m += '<h4>Área do Profissional</h4>' + it('p-perfil', 'pessoa', 'Meu perfil profissional') + it('p-servicos', 'estrela', 'Meus serviços') + it('p-sol', 'documento', 'Solicitações recebidas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
   if (equipe()) {
     m += '<h4>Gestão</h4>' + it('g-admin', 'engrenagem', 'Administração') + it('g-painel', 'grafico', 'Painel da Gestão');
     if (S.sit.gestao_diagnosticos > 0) m += it('g-diag', 'alvo', 'Diagnósticos e Jornadas');
@@ -411,7 +412,7 @@ async function rota() {
   const membroSo = ['programa', 'clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas', 'plano', 'ano', 'calendario', 'nova-sol', 'conversas', 'exchange'];
   const participa = ['profissionais', 'prof', 'solicitacoes', 'sol', 'historico', 'comunidade', 'grupo', 'conv'];
   if (participa.indexOf(nome) >= 0 && !(S.sit.membro || S.sit.profissional || equipe())) return telaRenovar();
-  if (['p-perfil', 'p-servicos', 'p-sol'].indexOf(nome) >= 0 && !S.sit.profissional) return telaRenovar();
+  if (['p-perfil', 'p-servicos', 'p-sol'].indexOf(nome) >= 0 && !S.sit.profissional && !equipe()) return telaRenovar();
   if (membroSo.indexOf(nome) >= 0 && !S.sit.membro && !equipe()) return telaRenovar();
   $('tela').innerHTML = '<p class="nota">Carregando…</p>';
   try { await (T[nome] || telaClube)(arg); } catch (e) { $('tela').innerHTML = erroTela(e); }
@@ -476,7 +477,7 @@ async function telaPerfil() {
     '<h3 style="margin-top:18px">Sobre o seu negócio</h3><div class="f2">' +
     '<div><label>Nome do seu negócio / marca *</label><input id="pfNeg" value="' + esc(v.negocio || '') + '" placeholder="Ex.: Arte Army, K-Store, Meu Ateliê…"></div><div><label>Tempo de atuação *</label>' + sel('pfTempo', 'tempo_atuacao', v.tempo_atuacao) + '</div>' +
     '<div><label>Segmento principal *</label>' + sel('pfSeg', 'segmento', v.segmento) + '</div><div><label>Modelo de negócio *</label>' + sel('pfMod', 'modelo', v.modelo) + '</div>' +
-    '<div><label>Instagram do negócio</label><input id="pfInsta" value="' + esc(v.instagram || '') + '" placeholder="@seunegocio"></div></div>' +
+    '<div><label>Instagram do negócio</label><input id="pfInsta" value="' + esc(v.instagram || '') + '" placeholder="@seunegocio"></div><div><label>Logo do negócio (opcional)</label>' + caixaImg('pfLogo', v.logo, 'Enviar logo') + '</div></div>' +
     '<label>Breve descrição do seu negócio *</label><textarea id="pfDesc" maxlength="300" placeholder="Conte o que você faz, quais produtos ou serviços oferece e o seu objetivo.">' + esc(v.descricao || '') + '</textarea>' +
     '<div class="msg" id="msgPf"></div></div>' +
     '<div><div class="card"><h3>Para que servem essas informações?</h3><p class="nota">✓ Conhecer o seu perfil empreendedor<br>✓ Entender o momento do seu negócio<br>✓ Direcionar o diagnóstico, as trilhas e as melhores oportunidades para você</p></div>' +
@@ -485,7 +486,7 @@ async function telaPerfil() {
 }
 async function salvarPerfil() {
   const d = { pessoa_id: S.sit.pessoa, como_chamar: $('pfChamar').value.trim(), whatsapp: $('pfZap').value.trim(), cidade: $('pfCidade').value.trim(), uf: $('pfUf').value.trim().toUpperCase(),
-    negocio: $('pfNeg').value.trim(), tempo_atuacao: $('pfTempo').value, segmento: $('pfSeg').value, modelo: $('pfMod').value, instagram: $('pfInsta').value.trim(), descricao: $('pfDesc').value.trim() };
+    negocio: $('pfNeg').value.trim(), tempo_atuacao: $('pfTempo').value, segmento: $('pfSeg').value, modelo: $('pfMod').value, instagram: $('pfInsta').value.trim(), descricao: $('pfDesc').value.trim(), logo: $('pfLogo').value || null };
   if (!$('pfNome').value.trim() || !d.como_chamar || !d.whatsapp || !d.negocio || !d.tempo_atuacao || !d.segmento || !d.modelo || !d.descricao) return msg('msgPf', 'Preencha os campos com *.', 'erro');
   $('btPf').disabled = true;
   if ($('pfNome').value.trim() !== S.pessoa.nome) { const rn = await E().rpc('atualizar_meu_nome', { p_nome: $('pfNome').value.trim() }); if (!rn.error) S.pessoa.nome = $('pfNome').value.trim(); }
@@ -1323,24 +1324,61 @@ async function mudarSol(id) { const { error } = await E().rpc('atualizar_solicit
 async function cancelarSol(id) { if (!confirm('Cancelar esta solicitação?')) return; const { error } = await E().rpc('atualizar_solicitacao', { p_id: id, p_situacao: 'cancelada', p_registro: null }); if (error) return msg('msgSol', error.message, 'erro'); telaSol(id); }
 
 /* ---------- Área do profissional ---------- */
+
+/* ---------- Envio de fotos, logos e portfólio ---------- */
+async function subirArquivo(f) {
+  if (!f) return null;
+  if (f.size > 5 * 1024 * 1024) throw new Error('O arquivo é maior que 5 MB. Escolha uma imagem menor.');
+  if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) throw new Error('Envie uma imagem (JPG, PNG ou WEBP).');
+  const u = (await sb.auth.getUser()).data.user; if (!u) throw new Error('Entre de novo no portal.');
+  const nome = u.id + '/' + Date.now() + '-' + f.name.normalize('NFD').replace(/[^\w.\-]+/g, '_').slice(-60);
+  const { error } = await sb.storage.from('ea-arquivos').upload(nome, f, { upsert: false, contentType: f.type });
+  if (error) throw new Error('Não foi possível enviar a imagem: ' + error.message);
+  return sb.storage.from('ea-arquivos').getPublicUrl(nome).data.publicUrl;
+}
+function caixaImg(id, url, rot, redondo) {
+  return '<div class="up"><div class="up-prev' + (redondo ? ' r' : '') + '" id="' + id + 'Prev">' + (url ? '<img src="' + esc(url) + '" alt="">' : '<span>Sem imagem</span>') + '</div>' +
+    '<div><label class="bt bt-c bt-s" style="cursor:pointer">📷 ' + rot + '<input type="file" accept="image/*" style="display:none" onchange="trocarImg(\'' + id + '\', this)"></label>' +
+    (url ? ' <button type="button" class="bt bt-c bt-s" onclick="tirarImg(\'' + id + '\')">Remover</button>' : '') + '<input type="hidden" id="' + id + '" value="' + esc(url || '') + '"><div class="nota" id="' + id + 'Msg" style="font-size:12px;margin-top:4px">JPG, PNG ou WEBP até 5 MB.</div></div></div>';
+}
+async function trocarImg(id, inp) {
+  const m = $(id + 'Msg'); m.textContent = 'Enviando…';
+  try { const url = await subirArquivo(inp.files[0]); $(id).value = url; $(id + 'Prev').innerHTML = '<img src="' + esc(url) + '" alt="">'; m.textContent = 'Imagem enviada. Clique em Salvar para guardar.'; }
+  catch (e) { m.textContent = e.message; }
+}
+function tirarImg(id) { $(id).value = ''; $(id + 'Prev').innerHTML = '<span>Sem imagem</span>'; }
 async function pPerfil() {
   const [{ data: p }, { data: op }] = await Promise.all([E().from('profissionais').select('*').eq('pessoa_id', S.sit.pessoa).maybeSingle(), E().from('opcoes').select('valor').eq('grupo', 'especialidade').eq('ativo', true).order('ordem')]);
   const v = p || { nome_exibicao: S.pessoa.nome, condicoes: {} }, c = v.condicoes || {};
-  const linhas = a => (a || []).join('\n'), port = (v.portfolio || []).map(x => (x.titulo || '') + ' | ' + x.link).join('\n');
+  const linhas = a => (a || []).join('\n'); S.port = (v.portfolio || []).slice();
   $('tela').innerHTML = cab('Área do Profissional › Meu perfil', 'Meu perfil <b>profissional</b>', 'Você gerencia o seu perfil, serviços, descrição e condições. O perfil aparece no catálogo quando você marca "Publicar" e a Gestão valida.',
     '<div class="assin"><div class="t">Situação no catálogo</div><div class="c">' + (!p ? '<span class="chip">Ainda não salvo</span>' : (v.publicado && v.aprovado ? '<span class="chip ok">✓ Visível no catálogo</span>' : (v.publicado ? '<span class="chip l">Aguardando validação da Gestão</span>' : '<span class="chip">Oculto</span>'))) + '</div></div>') +
     '<div class="card"><div class="f2"><div><label>Nome de exibição *</label><input id="ppNome" value="' + esc(v.nome_exibicao || '') + '"></div><div><label>Especialidade principal *</label><select id="ppEsp">' + (op || []).map(o => '<option' + (o.valor === v.especialidade ? ' selected' : '') + '>' + esc(o.valor) + '</option>').join('') + '</select></div>' +
-    '<div><label>Link da sua foto (opcional)</label><input id="ppFoto" value="' + esc(v.foto || '') + '" placeholder="https://…"></div><div><label>Resumo (aparece no catálogo) *</label><input id="ppRes" maxlength="160" value="' + esc(v.resumo || '') + '"></div></div>' +
+    '<div><label>Sua foto ou o logo da sua marca</label>' + caixaImg('ppFoto', v.foto, 'Enviar foto ou logo', true) + '</div><div><label>Resumo (aparece no catálogo) *</label><input id="ppRes" maxlength="160" value="' + esc(v.resumo || '') + '"></div></div>' +
     '<label>Sobre mim</label><textarea id="ppSobre" maxlength="1500">' + esc(v.sobre || '') + '</textarea><div class="f2"><div><label>Especialidades (uma por linha)</label><textarea id="ppEsps">' + esc(linhas(v.especialidades)) + '</textarea></div>' +
     '<div><label>Modalidades de atendimento (uma por linha)</label><textarea id="ppMods" placeholder="Projeto avulso&#10;Pacotes mensais&#10;Parceria e colaboração">' + esc(linhas(v.modalidades)) + '</textarea></div></div>' +
     '<div class="f2"><div><label>Valores</label><input id="ppVal" value="' + esc(c.valores || '') + '" placeholder="conforme escopo do projeto"></div><div><label>Prazos</label><input id="ppPra" value="' + esc(c.prazos || '') + '" placeholder="definidos na proposta"></div><div><label>Formas de pagamento</label><input id="ppPag" value="' + esc(c.pagamento || '') + '" placeholder="a combinar"></div></div>' +
-    '<label>Portfólio (um por linha: Título | link)</label><textarea id="ppPort">' + esc(port) + '</textarea>' +
-    '<label class="ck"><input type="checkbox" id="ppPub"' + (v.publicado ? ' checked' : '') + '> Publicar no catálogo do Clube EA</label><p><button class="bt bt-l" onclick="salvarPerfilProf()">Salvar perfil</button></p><div class="msg" id="msgPp"></div></div>';
+    '<h3 style="margin-top:18px">Portfólio</h3><p class="nota">Envie imagens dos seus trabalhos. Se quiser, coloque também um link (site, Instagram, Behance).</p><div id="ppPortL" class="pf-port" style="margin:10px 0"></div>' +
+    '<div class="f2"><div><label>Título do trabalho</label><input id="ppPtT" placeholder="Ex.: Identidade visual da Loja X"></div><div><label>Link (opcional)</label><input id="ppPtL" placeholder="https://…"></div></div>' +
+    '<label class="bt bt-c bt-s" style="cursor:pointer;margin-top:8px">➕ Enviar imagem do trabalho<input type="file" accept="image/*" style="display:none" onchange="addPort(this)"></label> <button type="button" class="bt bt-c bt-s" onclick="addPort(null)">➕ Adicionar só com link</button><div class="nota" id="ppPtMsg" style="font-size:12px;margin-top:4px"></div>' +
+    '<label class="ck"><input type="checkbox" id="ppPub"' + (v.publicado ? ' checked' : '') + '> Publicar no catálogo do Clube EA</label><p><button class="bt bt-l" onclick="salvarPerfilProf()">Salvar perfil</button> <a class="bt bt-c" href="#prof/' + S.sit.pessoa + '">👁 Ver como fica no catálogo</a></p><div class="msg" id="msgPp"></div></div>';
+  pintarPort();
 }
+function pintarPort() {
+  $('ppPortL').innerHTML = S.port.length ? S.port.map((x, k) => '<div class="pf-tile" data-k="' + (k % 4) + '"' + (x.imagem ? ' style="background-image:url(\'' + esc(x.imagem) + '\')"' : '') + '><span>' + esc(x.titulo || 'Trabalho') + '</span><button type="button" onclick="S.port.splice(' + k + ',1);pintarPort()" style="position:absolute;top:6px;right:6px;border:0;border-radius:50%;width:24px;height:24px;cursor:pointer;background:#fff;color:var(--r3);font-weight:800">×</button></div>').join('') : '<p class="nota">Nenhum trabalho no portfólio ainda.</p>';
+}
+async function addPort(inp) {
+  const t = $('ppPtT').value.trim(), l = $('ppPtL').value.trim(), m = $('ppPtMsg');
+  if (l && !/^https:\/\//.test(l)) { m.textContent = 'O link precisa começar com https://'; return; }
+  if (!inp && !l) { m.textContent = 'Coloque o link ou envie uma imagem.'; return; }
+  m.textContent = inp ? 'Enviando…' : '';
+  try { const img = inp ? await subirArquivo(inp.files[0]) : null; S.port.push({ titulo: t, link: l || img || '', imagem: img || null }); $('ppPtT').value = ''; $('ppPtL').value = ''; m.textContent = 'Trabalho adicionado. Clique em Salvar perfil para guardar.'; pintarPort(); }
+  catch (e) { m.textContent = e.message; }
+}
+
 async function salvarPerfilProf() {
   const L = id => $(id).value.split('\n').map(x => x.trim()).filter(Boolean);
-  const port = L('ppPort').map(l => { const p = l.split('|'); return { titulo: p.length > 1 ? p[0].trim() : '', link: (p[1] || p[0]).trim() }; });
-  if (port.some(x => !/^https:\/\//.test(x.link)) || ($('ppFoto').value.trim() && !/^https:\/\//.test($('ppFoto').value.trim()))) return msg('msgPp', 'Os links precisam começar com https://', 'erro');
+  const port = S.port || [];
   const d = { pessoa_id: S.sit.pessoa, nome_exibicao: $('ppNome').value.trim(), especialidade: $('ppEsp').value, foto: $('ppFoto').value.trim() || null, resumo: $('ppRes').value.trim(), sobre: $('ppSobre').value.trim(),
     especialidades: L('ppEsps'), modalidades: L('ppMods'), condicoes: { valores: $('ppVal').value.trim(), prazos: $('ppPra').value.trim(), pagamento: $('ppPag').value.trim() }, portfolio: port, publicado: $('ppPub').checked };
   if (!d.nome_exibicao || !d.especialidade || !d.resumo) return msg('msgPp', 'Preencha nome, especialidade e resumo.', 'erro');
