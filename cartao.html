@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<!-- Cópia fiel da página do Apps Script "MAP | Lista VIP – Eventos MAP (Site)" (CartoesEA.gs + CartaoEA.html), hospedada no GitHub. Uso: cartao.html?bloco=plano-mensal -->
+<html lang="pt-BR">
+<head>
+<base target="_blank">
+<meta charset="utf-8">
+<title>Empreende Army – MAP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  /* "u" acompanha o tamanho do cartão (formato 3:2): fica proporcional no computador e no celular */
+  :root{--k:1;--u:calc(min(1vw,1.5vh)*var(--k));--fundo:#0E0424}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html,body{height:100%;overflow:hidden;background:var(--fundo);font-family:'Montserrat',system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+  .moldura{height:100%;padding:calc(1.2*var(--u))}
+  .cartao{position:relative;height:100%;border-radius:calc(3.4*var(--u));overflow:hidden;
+    background:#2A0A2E;border:calc(.25*var(--u)) solid rgba(255,255,255,.16);
+    box-shadow:0 calc(1.5*var(--u)) calc(5*var(--u)) rgba(0,0,0,.55)}
+  .cartao.destaque{border-color:rgba(255,196,77,.75);box-shadow:0 0 calc(4*var(--u)) rgba(255,170,60,.35),0 calc(1.5*var(--u)) calc(5*var(--u)) rgba(0,0,0,.55)}
+  .foto{position:absolute;inset:0;background-size:cover;background-position:right center;transform:scale(1.02);transition:transform 5s ease}
+  .cartao:hover .foto{transform:scale(1.07)}
+  .veu{position:absolute;inset:0;background:
+      linear-gradient(90deg,rgba(24,4,30,.98) 0%,rgba(28,5,36,.93) 42%,rgba(30,6,38,.55) 62%,rgba(30,6,38,0) 80%),
+      radial-gradient(circle at 0% 0%,rgba(214,34,128,.35),transparent 45%)}
+  .logo{position:absolute;top:calc(4*var(--u));right:calc(4.5*var(--u));width:calc(13*var(--u));height:auto;
+    filter:drop-shadow(0 0 calc(1.2*var(--u)) rgba(0,0,0,.6))}
+  .conteudo{position:relative;z-index:2;height:100%;width:64%;display:flex;flex-direction:column;justify-content:safe center;
+    padding:calc(4.5*var(--u)) calc(4*var(--u)) calc(4.5*var(--u)) calc(5.5*var(--u))}
+  .tag{align-self:flex-start;display:inline-flex;align-items:center;gap:calc(1.2*var(--u));font-size:calc(2.6*var(--u));font-weight:700;
+    padding:calc(.9*var(--u)) calc(2.4*var(--u)) calc(.9*var(--u)) calc(1.6*var(--u));border-radius:999px;margin-bottom:calc(2.6*var(--u));
+    background:linear-gradient(90deg,#FF5A7A,#FF8A3D);color:#fff}
+  .destaque .tag{background:rgba(40,20,10,.75);border:calc(.25*var(--u)) solid #E8B04A;color:#FFE3A3}
+  .tag svg{width:calc(3*var(--u));height:calc(3*var(--u))}
+  h1{font-size:calc(5.8*var(--u));font-weight:800;line-height:1.05;letter-spacing:-.01em;margin-bottom:calc(1*var(--u));text-shadow:0 2px 12px rgba(0,0,0,.4)}
+  .preco{display:flex;align-items:baseline;white-space:nowrap;gap:calc(1*var(--u));margin-bottom:calc(2.6*var(--u))}
+  .preco b{font-size:calc(10.5*var(--u));font-weight:900;line-height:1;letter-spacing:-.02em;
+    background:linear-gradient(180deg,#FFD36B 0%,#FF9A2E 60%,#FF7A1A 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .preco span{font-size:calc(5.2*var(--u));font-weight:800;background:linear-gradient(180deg,#FFD36B,#FF8A2E);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .chamada{font-size:calc(3.5*var(--u));font-weight:700;line-height:1.35;color:#FFC98A;margin:calc(.6*var(--u)) 0 calc(2.6*var(--u))}
+  ul{list-style:none;display:flex;flex-direction:column;gap:calc(1.7*var(--u))}
+  li{display:flex;align-items:center;gap:calc(1.8*var(--u));font-size:calc(2.9*var(--u));font-weight:500;line-height:1.3;color:rgba(255,255,255,.88)}
+  li b{font-weight:700;color:#fff}
+  .ico{flex:0 0 calc(4.6*var(--u));height:calc(4.6*var(--u));border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.08);border:calc(.2*var(--u)) solid rgba(255,255,255,.35)}
+  .ico svg{width:calc(2.6*var(--u));height:calc(2.6*var(--u))}
+  .btn{align-self:flex-start;display:inline-flex;align-items:center;gap:calc(1.6*var(--u));margin-top:calc(3.2*var(--u));
+    text-decoration:none;font-size:calc(3.2*var(--u));font-weight:800;color:#3A1206;
+    padding:calc(1.9*var(--u)) calc(4.4*var(--u));border-radius:calc(1.6*var(--u));
+    background:linear-gradient(180deg,#FFCF5A,#FF9A2E);box-shadow:0 calc(1*var(--u)) calc(3*var(--u)) rgba(255,140,40,.45);transition:transform .2s,filter .2s}
+  .btn:hover{transform:translateY(-2px);filter:brightness(1.06)}
+  .btn svg{width:calc(3*var(--u));height:calc(3*var(--u))}
+  @media (max-width:300px){ li:nth-child(3){display:none} .chamada{display:none} }
+  .selo{align-self:flex-start;margin-top:calc(3.2*var(--u));font-size:calc(2.9*var(--u));font-weight:800;color:#3A1206;
+    padding:calc(1.5*var(--u)) calc(3.4*var(--u));border-radius:calc(1.6*var(--u));background:linear-gradient(180deg,#FFCF5A,#FF9A2E)}
+</style>
+</head>
+<body>
+<div class="moldura">
+  <div class="cartao" id="cartao">
+    <div class="foto" id="foto"></div>
+    <div class="veu"></div>
+    <img class="logo" id="logo" alt="Empreende Army" hidden>
+    <div class="conteudo">
+      <div class="tag" id="tag" hidden></div>
+      <h1 id="titulo"></h1>
+      <div class="preco" id="preco" hidden><b id="valor"></b><span id="periodo"></span></div>
+      <p class="chamada" id="chamada" hidden></p>
+      <ul id="linhas"></ul>
+      <a class="btn" id="botao" hidden rel="noopener"></a>
+      <div class="selo" id="selo" hidden></div>
+    </div>
+  </div>
+</div>
+<script>
+  var CARTOES = {
+ "plano-mensal": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "1Yc8pbKAILcBIYbMXsMshtyxYOdPbv8D_",
+  "tag": "Flexível",
+  "tagIcone": "calendario",
+  "titulo": "Plano Mensal",
+  "preco": "R$ 35",
+  "periodo": "/mês",
+  "linhas": [
+   [
+    "renovar",
+    "Assinatura **recorrente**."
+   ],
+   [
+    "fechar",
+    "Cancele quando quiser."
+   ],
+   [
+    "estrela",
+    "Todos os benefícios do **Clube de Empreendedores**."
+   ]
+  ],
+  "botao": "Assinar Plano Mensal",
+  "link": "https://mpago.la/1rwdSew"
+ },
+ "plano-semestral": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "10A0cGxRGWVwR2j5U0QXT1SmHDyJp8XuE",
+  "tag": "Economia",
+  "tagIcone": "carteira",
+  "titulo": "Plano Semestral",
+  "preco": "R$ 199",
+  "periodo": "/semestre",
+  "linhas": [
+   [
+    "grafico",
+    "Equivale a **R$ 33,17 por mês**."
+   ],
+   [
+    "carteira",
+    "Você economiza **R$ 11**."
+   ],
+   [
+    "estrela",
+    "Todos os benefícios do **Clube de Empreendedores**."
+   ]
+  ],
+  "botao": "Assinar Plano Semestral",
+  "link": "https://mpago.la/2BAzt7h"
+ },
+ "plano-anual": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "1M58WwkXyFjwS9_zWKMr7dlEEtFZIwYPT",
+  "tag": "Melhor valor",
+  "tagIcone": "coroa",
+  "destaque": true,
+  "titulo": "Plano Anual",
+  "preco": "R$ 380",
+  "periodo": "/ano",
+  "linhas": [
+   [
+    "grafico",
+    "Equivale a **R$ 31,67 por mês**."
+   ],
+   [
+    "carteira",
+    "Você economiza **R$ 40**."
+   ],
+   [
+    "check",
+    "Ideal para quem quer **crescer o ano todo**."
+   ]
+  ],
+  "botao": "Assinar Plano Anual",
+  "link": "https://mpago.la/11rfkti"
+ },
+ "mentoria-ce": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "1tpqUMFp6DL7WmqhNVnzZRRWI17h4zRD7",
+  "tag": "Membros do Clube",
+  "tagIcone": "coroa",
+  "destaque": true,
+  "titulo": "Clube de Empreendedores",
+  "preco": "R$ 40",
+  "periodo": "/mês",
+  "linhas": [
+   [
+    "cartao",
+    "Pagamento único de **R$ 80** pelos 2 meses."
+   ],
+   [
+    "presente",
+    "**50% de desconto** exclusivo."
+   ],
+   [
+    "cadeado",
+    "Valor confirmado pelo seu **cadastro no Clube**."
+   ]
+  ],
+  "botao": "Garantir minha vaga",
+  "link": "https://mpago.la/1YeozYm"
+ },
+ "mentoria-ea": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "1tpqUMFp6DL7WmqhNVnzZRRWI17h4zRD7",
+  "tag": "Comunidade",
+  "tagIcone": "pessoas",
+  "titulo": "Comunidade Empreende Army",
+  "preco": "R$ 80",
+  "periodo": "/mês",
+  "linhas": [
+   [
+    "cartao",
+    "Pagamento único de **R$ 160** pelos 2 meses."
+   ],
+   [
+    "pessoas",
+    "Para quem já faz parte do **Empreende Army**."
+   ],
+   [
+    "cadeado",
+    "Valor confirmado pelo seu **cadastro**."
+   ]
+  ],
+  "botao": "Garantir minha vaga",
+  "link": "https://mpago.la/12n8EqQ"
+ },
+ "mentoria-geral": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "1tpqUMFp6DL7WmqhNVnzZRRWI17h4zRD7",
+  "tag": "Público geral",
+  "tagIcone": "megafone",
+  "titulo": "Público geral",
+  "preco": "R$ 250",
+  "periodo": "/mês",
+  "linhas": [
+   [
+    "cartao",
+    "Pagamento único de **R$ 500** pelos 2 meses."
+   ],
+   [
+    "pessoas",
+    "Mentoria **em grupo** com acompanhamento."
+   ],
+   [
+    "relogio",
+    "Vagas limitadas a **40 por turma**."
+   ]
+  ],
+  "botao": "Garantir minha vaga",
+  "link": "https://mpago.la/31GoFcK"
+ },
+ "programa-socorro": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "1YiLMQ8QTwW74hNTk530T46p0JHJQ676V",
+  "tag": "Mentoria",
+  "tagIcone": "estrela",
+  "titulo": "Socorro Namjoon",
+  "chamada": "Quando a jornada parece caótica, respira fundo e chama o Namjoon.",
+  "linhas": [
+   [
+    "alvo",
+    "Mentoria **em grupo** com foco em uma área."
+   ],
+   [
+    "pessoas",
+    "Acompanhamento de quem **entende a sua realidade**."
+   ],
+   [
+    "relogio",
+    "Turmas a partir de **20 participantes**."
+   ]
+  ],
+  "selo": "Membros do Clube: 50% de desconto"
+ },
+ "programa-tason": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "17eeVNEnIfVGLyKRYPtDgFRnFZ6ySz_E6",
+  "tag": "Consultoria",
+  "tagIcone": "grafico",
+  "titulo": "O EA Tá ON",
+  "chamada": "Seu empreendimento no modo profissional? Tá ON!",
+  "linhas": [
+   [
+    "grafico",
+    "Financeiro, marketing, vendas, **jurídico** e mais."
+   ],
+   [
+    "alvo",
+    "Você leva o **desafio real** da sua loja."
+   ],
+   [
+    "check",
+    "Sai com um **plano de ação**."
+   ]
+  ],
+  "selo": "Membros do Clube: 50% de desconto"
+ },
+ "programa-ptd": {
+  "logo": "1j7cq8acdDm24fNScFE_rdPNWy24SBp18",
+  "foto": "1sh2SxZPpnqVdkE-V6Vs81dOXrargrj_n",
+  "tag": "Serviços",
+  "tagIcone": "paleta",
+  "titulo": "Permission To Dance",
+  "chamada": "Profissionais parceiros para a sua loja brilhar.",
+  "linhas": [
+   [
+    "paleta",
+    "Identidade visual, **artes e conteúdo**."
+   ],
+   [
+    "pessoas",
+    "Assessorias com **profissionais parceiros**."
+   ],
+   [
+    "carteira",
+    "Valores **muito abaixo** do mercado."
+   ]
+  ],
+  "selo": "Valores exclusivos para membros do Clube"
+ },
+ "dykm-apoiador": {
+  "logo": "",
+  "foto": "1nGw3Wsa90-JbuaPHKI5rv9WE7RK8fiIi",
+  "tag": "Apoiador",
+  "tagIcone": "megafone",
+  "titulo": "Apoiador",
+  "chamada": "Sua voz espalha o que o MAP faz de melhor.",
+  "linhas": [
+   [
+    "megafone",
+    "Acompanha e **divulga as campanhas**."
+   ],
+   [
+    "pessoas",
+    "Faz parte de uma **rede de apoio** ativa."
+   ],
+   [
+    "estrela",
+    "Recebe **reconhecimento** no programa."
+   ]
+  ],
+  "botao": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ },
+ "dykm-fanbase": {
+  "logo": "",
+  "foto": "1QcQmsFrU6hxqJVcQGzvhmSTyLjN5JszI",
+  "tag": "Fanbase Parceira",
+  "tagIcone": "pessoas",
+  "titulo": "Fanbase Parceira",
+  "chamada": "Fandom unido move montanhas. Borahae!",
+  "linhas": [
+   [
+    "grafico",
+    "Soma **alcance e engajamento** às causas."
+   ],
+   [
+    "pessoas",
+    "Integra a **Coalizão de fanbases** do MAP."
+   ],
+   [
+    "estrela",
+    "Ganha **destaque** nas ações do programa."
+   ]
+  ],
+  "botao": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ },
+ "dykm-criador": {
+  "logo": "",
+  "foto": "1oIfqTbHkpegCvJ3WMNT6BpJqLK3SfDd1",
+  "tag": "Criador de Conteúdo",
+  "tagIcone": "paleta",
+  "titulo": "Criador de Conteúdo",
+  "chamada": "Seu talento contando histórias que transformam.",
+  "linhas": [
+   [
+    "paleta",
+    "Produz **conteúdo original** para os projetos."
+   ],
+   [
+    "megafone",
+    "Leva o MAP para **novos públicos**."
+   ],
+   [
+    "estrela",
+    "Tem **visibilidade** nos canais do MAP."
+   ]
+  ],
+  "botao": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ },
+ "dykm-embaixador": {
+  "logo": "",
+  "foto": "17Jhe4Y7De0RKv29b5FyAJ9DcRry5fhTz",
+  "tag": "Embaixador Oficial",
+  "tagIcone": "coroa",
+  "titulo": "Embaixador",
+  "chamada": "Um único embaixador por país. A voz oficial do MAP.",
+  "linhas": [
+   [
+    "coroa",
+    "Representa **oficialmente** o MAP no seu país."
+   ],
+   [
+    "estrela",
+    "**Vaga exclusiva**: apenas um embaixador por país."
+   ],
+   [
+    "check",
+    "No Brasil, o embaixador oficial é o **Edizinho** (@edizinhoreal)."
+   ]
+  ],
+  "botao": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ },
+ "dykm-madrinha": {
+  "logo": "",
+  "foto": "1nKiI3dDiVblKcQ5gHPPfXXcwIhIvB1w5",
+  "tag": "Madrinha / Padrinho",
+  "tagIcone": "presente",
+  "titulo": "Madrinha e Padrinho",
+  "chamada": "Quem apadrinha um projeto ajuda a escrever o futuro dele.",
+  "linhas": [
+   [
+    "presente",
+    "**Apadrinha projetos** do MAP."
+   ],
+   [
+    "estrela",
+    "Reforça a **credibilidade** institucional."
+   ],
+   [
+    "pessoas",
+    "Acompanha o **impacto** de perto."
+   ]
+  ],
+  "botao": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ },
+ "dykm-empresa": {
+  "logo": "",
+  "foto": "1nWyrB46fN5GhzSF-13oPPiV1flVJWZJR",
+  "tag": "Empresa Parceira",
+  "tagIcone": "grafico",
+  "destaque": true,
+  "titulo": "Empresa Parceira",
+  "chamada": "Sua marca dentro de uma comunidade que engaja de verdade.",
+  "linhas": [
+   [
+    "alvo",
+    "Público **adulto, fiel e presente** em todo o Brasil."
+   ],
+   [
+    "grafico",
+    "Visibilidade, **ativações** e relatório de impacto."
+   ],
+   [
+    "carteira",
+    "Formatos e cotas no **Media Kit**, sob consulta."
+   ]
+  ],
+  "botao": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ },
+ "dykm-campanhas": {
+  "logo": "",
+  "foto": "1iBnYYGAQa4RhF7jbuilEt7qjfbFERBxP",
+  "tag": "Parceiro de Campanhas",
+  "tagIcone": "alvo",
+  "titulo": "Parceiro de Campanhas",
+  "chamada": "Uma causa de cada vez, juntos fazemos acontecer.",
+  "linhas": [
+   [
+    "alvo",
+    "Apoia **projetos e campanhas** específicas."
+   ],
+   [
+    "presente",
+    "Doações de **produtos, serviços** ou divulgação."
+   ],
+   [
+    "check",
+    "Acompanha os **resultados** da campanha."
+   ]
+  ],
+  "botao": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ },
+ "dykm-mapstream": {
+  "logo": "",
+  "foto": "1ADhHBygan1nrbQEuZBGu_i1VcKuFuoY4",
+  "tag": "MAPStream",
+  "tagIcone": "cadeado",
+  "titulo": "MAPStream",
+  "chamada": "O grupo de streams da comunidade MAP.",
+  "linhas": [
+   [
+    "megafone",
+    "Membros fazem **streams** das músicas e vídeos dos meninos **e do MAP**."
+   ],
+   [
+    "cadeado",
+    "Exclusivo para **membros ativos** da comunidade."
+   ],
+   [
+    "check",
+    "Quem ainda não é membro passa pela **integração**."
+   ]
+  ],
+  "botao": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ }
+};
+  var c = CARTOES[new URLSearchParams(location.search).get('bloco') || ''];
+  if (!c) { document.body.innerHTML = '<p style="padding:20px;font-family:sans-serif">Cartão não encontrado.</p>'; throw new Error('cartao'); }
+  document.title = c.titulo + ' | Empreende Army – MAP';
+  var $ = function(id){ return document.getElementById(id); };
+  var P = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  var ICONES = {
+    calendario:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+    renovar:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    fechar:'<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>',
+    estrela:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    grafico:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    carteira:'<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M16 13h2M2 10h20"/>',
+    coroa:'<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+    check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
+    cartao:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+    presente:'<rect x="3" y="8" width="18" height="13" rx="1"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/>',
+    cadeado:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    pessoas:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 4.9"/>',
+    megafone:'<path d="M3 10v4h3l7 5V5L6 10z"/><path d="M17 9a4 4 0 0 1 0 6"/>',
+    relogio:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    alvo:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+    paleta:'<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-1 1.3-2-.6-1.2.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.9 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+    seta:'<path d="M5 12h14M13 6l6 6-6 6"/>'
+  };
+  function icone(n){ return '<svg viewBox="0 0 24 24" ' + P + '>' + (ICONES[n] || ICONES.check) + '</svg>'; }
+  function texto(t){ var d = document.createElement('div'); d.textContent = t; return d.innerHTML.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+  var IMG = function(id, w){ return 'https://lh3.googleusercontent.com/d/' + id + '=w' + w; };
+
+  if (c.destaque) $('cartao').classList.add('destaque');
+  if (c.foto) $('foto').style.backgroundImage = 'url("' + IMG(c.foto, 1400) + '")';
+  if (c.logo){ $('logo').src = IMG(c.logo, 400); $('logo').hidden = false; }
+  if (c.tag){ $('tag').innerHTML = icone(c.tagIcone) + '<span>' + texto(c.tag) + '</span>'; $('tag').hidden = false; }
+  $('titulo').textContent = c.titulo;
+  if (c.preco){ $('valor').textContent = c.preco; $('periodo').textContent = c.periodo || ''; $('preco').hidden = false; }
+  if (c.chamada){ $('chamada').textContent = c.chamada; $('chamada').hidden = false; }
+  $('linhas').innerHTML = (c.linhas || []).map(function(l){
+    return '<li><span class="ico">' + icone(l[0]) + '</span><span>' + texto(l[1]) + '</span></li>';
+  }).join('');
+  if (c.botao){ $('botao').innerHTML = '<span>' + texto(c.botao) + '</span>' + icone('seta'); $('botao').href = c.link; $('botao').hidden = false; }
+  if (c.selo){ $('selo').textContent = c.selo; $('selo').hidden = false; }
+
+  // Ajuste automático: se o texto não couber no cartão, diminui tudo um pouco até caber
+  function ajustar(){
+    var k = 1, raiz = document.documentElement, box = document.querySelector('.conteudo');
+    raiz.style.setProperty('--k', k);
+    while (k > 0.5 && (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1)){ k -= 0.03; raiz.style.setProperty('--k', k); }
+  }
+  ajustar(); window.addEventListener('resize', ajustar);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
+</script>
+</body>
+</html>
