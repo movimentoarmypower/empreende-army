@@ -124,6 +124,31 @@ table.tb{width:100%;border-collapse:collapse;font-size:14px}.tb th{text-align:le
 footer{text-align:center;font-size:12.5px;color:var(--suave);padding:18px;border-top:1px solid var(--borda);background:#fff}
 @media (max-width:900px){.hero,.g2,.app{grid-template-columns:1fr}.hero h1{font-size:34px}.faixa{grid-template-columns:1fr 1fr}.lado{display:flex;overflow-x:auto;gap:4px;padding:8px}.lado h4,.lado:after{display:none}
 .lado a{white-space:nowrap}.topo nav{display:none}.f2,.ops,.abas{grid-template-columns:1fr}.res{grid-template-columns:1fr}.corpo{padding:16px}.cab h1{font-size:27px}}
+
+.pf-hero{display:grid;grid-template-columns:200px 1fr 260px;gap:22px;align-items:center;background:#fff;border:1px solid var(--borda);border-radius:22px;padding:18px;box-shadow:0 4px 16px rgba(60,9,108,.06)}
+.pf-foto{position:relative;width:200px;height:190px;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,var(--r3),#c04dcc)}
+.pf-foto img{width:100%;height:100%;object-fit:cover}.pf-ini{width:100%;height:100%;display:grid;place-items:center;color:#fff;font:800 56px 'League Spartan',sans-serif}
+.pf-selo{position:absolute;left:8px;bottom:8px;background:var(--r3);color:#fff;font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 10px}
+.pf-info h1{font:800 40px/1.05 'League Spartan',Outfit,sans-serif;color:var(--r2);margin:0 0 8px}
+.pf-esp{display:inline-block;background:#ffe9d6;color:#c2410c;border:1px solid #fdba74;border-radius:10px;padding:5px 14px;font-weight:700;font-size:15px;margin-bottom:8px}
+.pf-info p{color:var(--texto);margin:6px 0 0;font-size:15px}
+.pf-acoes{display:grid;gap:10px}.pf-acoes small{color:var(--suave);font-size:12px;text-align:center}
+.pf-b1,.pf-b2{display:flex;justify-content:center;align-items:center;gap:8px;border-radius:999px;padding:11px 14px;font-weight:700;font-size:15px;text-decoration:none;cursor:pointer;font-family:inherit}
+.pf-b1{background:var(--r3);color:#fff;border:0}.pf-b1.off{opacity:.55;cursor:not-allowed}
+.pf-b2{background:#fff;color:var(--r3);border:2px solid var(--r4)}.pf-b2.on{background:var(--lil)}
+.pf-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}.pf-g2{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-top:14px}
+.pf-c{background:#fff;border:1px solid var(--borda);border-radius:20px;padding:18px 20px;box-shadow:0 4px 16px rgba(60,9,108,.05)}
+.pf-c h3{display:flex;align-items:center;gap:10px;margin:0 0 12px;color:var(--r2);font-size:19px}.pf-c h3 svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--r3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;background:var(--lil);border-radius:10px;padding:7px;box-sizing:content-box}
+.pf-ck{display:flex;gap:10px;align-items:flex-start;margin:7px 0;font-size:14.5px}.pf-ok{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--r3);color:#fff;font-size:12px;font-weight:800}
+.pf-pill{display:flex;gap:10px;align-items:center;background:var(--lil);border-radius:999px;padding:7px 14px;margin:7px 0;font-weight:600;color:var(--r2);font-size:14px}.pf-pill svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--r3);stroke-width:2}
+.pf-sobre{white-space:pre-line;font-size:14.5px;line-height:1.55;margin:0}
+.pf-sv{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.pf-svi{background:var(--lil);border-radius:14px;padding:12px}.pf-svi b{display:block;color:var(--r2)}.pf-svi small{display:block;color:var(--suave);margin:4px 0}
+.pf-port{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.pf-tile{position:relative;height:110px;border-radius:14px;background:linear-gradient(135deg,#5b1a8f,#c04dcc);background-size:cover;background-position:center;display:flex;align-items:flex-end;padding:8px;color:#fff;text-decoration:none;font-weight:700;font-size:13px;overflow:hidden}
+.pf-tile[data-k="1"]{background:linear-gradient(135deg,#ff7b17,#ffb347)}.pf-tile[data-k="2"]{background:linear-gradient(135deg,#37bbca,#0191b6)}.pf-tile[data-k="3"]{background:linear-gradient(135deg,#d6338a,#f9a8d4)}
+.pf-tile span{background:rgba(0,0,0,.35);border-radius:8px;padding:3px 8px}
+.pf-band{margin-top:14px;background:linear-gradient(90deg,#fff1e6,#fde7f3);border:1px solid #fbcfa5;border-radius:20px;padding:16px 22px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}.pf-band h3{margin:0;color:var(--r2)}.pf-band p{margin:0;flex:1;min-width:260px}.pf-band a{color:var(--r3);font-weight:800}
+@media(max-width:980px){.pf-hero{grid-template-columns:1fr}.pf-foto{width:100%;max-width:260px}.pf-g3,.pf-g2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1139,19 +1164,27 @@ function filtrarProf() {
 async function telaProf(id) {
   const [{ data: p }, { data: sv }, { data: sl }] = await Promise.all([E().from('profissionais').select('*').eq('pessoa_id', id).single(), E().from('servicos').select('*').eq('profissional_id', id).eq('situacao', 'ativo').order('ordem'),
     E().from('salvos').select('profissional_id').eq('pessoa_id', S.sit.pessoa).eq('profissional_id', id)]);
-  const c = p.condicoes || {}, lista = (t, arr) => arr && arr.length ? '<div class="card"><h3>' + t + '</h3>' + arr.map(x => '<div class="ck">✓ ' + esc(x) + '</div>').join('') + '</div>' : '';
-  const podeSol = S.sit.membro && S.sit.diagnostico === 'liberado';
-  $('tela').innerHTML = '<div class="trilha">Meu Clube EA › Profissionais › Perfil</div><div class="card" style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">' + foto(p, 120) +
-    '<div style="flex:1;min-width:240px"><h1 class="tit" style="font-size:34px;color:var(--r2)">' + esc(p.nome_exibicao) + '</h1><span class="chip l" style="font-size:15px">' + esc(p.especialidade) + '</span><p style="color:var(--suave)">' + esc(p.resumo || '') + '</p></div>' +
-    '<div style="display:grid;gap:8px">' + (podeSol ? '<a class="bt bt-r" href="#nova-sol/' + id + '">➤ Solicitar proposta</a>' : '<span class="nota" style="max-width:220px">As solicitações ficam disponíveis depois que a sua jornada é liberada.</span>') +
-    (sl && sl.length ? '<span class="chip ok">♥ Na minha lista</span>' : (S.sit.membro ? '<button class="bt bt-c" onclick="salvarProf(\'' + id + '\')">♡ Salvar na minha lista</button>' : '')) + '</div></div>' +
-    '<div class="grade" style="margin-top:12px">' + lista('Especialidades', p.especialidades) + lista('Modalidades de atendimento', p.modalidades) +
-    (p.sobre ? '<div class="card"><h3>Sobre mim</h3><p class="nota" style="font-size:14px;white-space:pre-line">' + esc(p.sobre) + '</p></div>' : '') + '</div>' +
-    ((sv || []).length ? '<div class="card" style="margin-top:12px"><h3>Serviços</h3>' + sv.map(s => '<div class="item"><span class="ic l">' + ICONES.estrela + '</span><div><b>' + esc(s.titulo) + '</b><small>' + esc(s.descricao || '') + '</small>' +
-      (s.valor_referencia ? '<span class="chip">Valor: ' + esc(s.valor_referencia) + '</span>' : '') + (s.condicao_membro ? '<span class="chip ok">Membro do Clube: ' + esc(s.condicao_membro) + '</span>' : '') + '</div></div>').join('') + '</div>' : '') +
-    '<div class="g2" style="margin-top:12px">' + ((p.portfolio || []).length ? '<div class="card"><h3>Portfólio</h3>' + p.portfolio.map(x => '<div class="item"><a target="_blank" rel="noopener" href="' + esc(x.link) + '">' + esc(x.titulo || x.link) + ' ↗</a></div>').join('') + '</div>' : '<div></div>') +
-    '<div class="card"><h3>Condições</h3><div class="ck">✓ <b>Valores:</b>&nbsp;' + esc(c.valores || 'conforme escopo do projeto') + '</div><div class="ck">✓ <b>Prazos:</b>&nbsp;' + esc(c.prazos || 'definidos na proposta') + '</div><div class="ck">✓ <b>Pagamento:</b>&nbsp;' + esc(c.pagamento || 'a combinar') + '</div></div></div>' +
-    '<div class="banda lar" style="margin-top:14px"><h3>Possibilidades no Clube EA</h3><p>Além de contratar um serviço, você também pode propor parcerias e colaborações pelo Exchange.</p></div><div class="rodape-acoes"><a class="bt bt-c" href="#profissionais">‹ Voltar ao catálogo</a></div>';
+  const c = p.condicoes || {}, podeSol = S.sit.membro && S.sit.diagnostico === 'liberado', salvo = sl && sl.length;
+  const nome = p.nome_exibicao || '', ini = nome.split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+  const fotoG = p.foto && /^https:\/\//.test(p.foto) ? '<img src="' + esc(p.foto) + '" alt="">' : '<div class="pf-ini">' + esc(ini) + '</div>';
+  const lst = (arr, cls) => (arr || []).map(x => '<div class="' + cls + '">' + (cls === 'pf-ck' ? '<span class="pf-ok">✓</span>' : ICONES.estrela) + '<span>' + esc(x) + '</span></div>').join('') || '<p class="nota">Não informado.</p>';
+  const ehImg = u => /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u || '') || /googleusercontent|drive\.google\.com\/(uc|thumbnail)/.test(u || '');
+  const port = (p.portfolio || []).map((x, k) => '<a class="pf-tile" target="_blank" rel="noopener" href="' + esc(x.link || '#') + '"' + (ehImg(x.imagem || x.link) ? ' style="background-image:url(\'' + esc(x.imagem || x.link) + '\')"' : ' data-k="' + (k % 4) + '"') + '><span>' + esc(x.titulo || 'Ver trabalho') + '</span></a>').join('');
+  $('tela').innerHTML = '<div class="trilha">Meu Clube EA › Profissionais › Perfil do Profissional</div>' +
+    '<div class="pf-hero"><div class="pf-foto">' + fotoG + '<span class="pf-selo">✦ Profissional do Clube EA</span></div>' +
+    '<div class="pf-info"><h1>' + esc(nome) + '</h1>' + (p.especialidade ? '<span class="pf-esp">▣ ' + esc(p.especialidade) + '</span>' : '') + '<p>' + esc(p.resumo || '') + '</p></div>' +
+    '<div class="pf-acoes">' + (podeSol ? '<a class="pf-b1" href="#nova-sol/' + id + '">➤ Solicitar proposta</a>' : '<span class="pf-b1 off" title="Disponível depois que a sua jornada é liberada">➤ Solicitar proposta</span>') +
+    (salvo ? '<span class="pf-b2 on">♥ Na minha lista</span>' : '<button class="pf-b2" onclick="salvarProf(\'' + id + '\')">♡ Salvar na minha lista</button>') +
+    '<a class="pf-b2" href="#conversas">💬 Conversar no Clube EA</a>' + (podeSol ? '' : '<small>A solicitação de proposta é liberada depois da sua jornada personalizada.</small>') + '</div></div>' +
+    '<div class="pf-g3"><div class="pf-c"><h3>' + ICONES.alvo + 'Especialidades</h3>' + lst(p.especialidades, 'pf-ck') + '</div>' +
+    '<div class="pf-c"><h3>' + ICONES.calendario + 'Modalidades de Atendimento</h3>' + lst(p.modalidades, 'pf-pill') + '</div>' +
+    '<div class="pf-c"><h3>' + ICONES.pessoa + 'Sobre mim</h3><p class="pf-sobre">' + esc(p.sobre || 'Não informado.') + '</p></div></div>' +
+    ((sv || []).length ? '<div class="pf-c" style="margin-top:14px"><h3>' + ICONES.maleta + 'Serviços</h3><div class="pf-sv">' + sv.map(x => '<div class="pf-svi"><b>' + esc(x.titulo) + '</b><small>' + esc(x.descricao || '') + '</small>' +
+      (x.valor_referencia ? '<span class="chip">Valor: ' + esc(x.valor_referencia) + '</span>' : '') + (x.condicao_membro ? '<span class="chip ok">Membro do Clube: ' + esc(x.condicao_membro) + '</span>' : '') + '</div>').join('') + '</div></div>' : '') +
+    '<div class="pf-g2"><div class="pf-c"><h3>' + ICONES.livro + 'Portfólio</h3>' + (port ? '<div class="pf-port">' + port + '</div>' : '<p class="nota">O portfólio será exibido aqui.</p>') + '</div>' +
+    '<div class="pf-c"><h3>' + ICONES.documento + 'Condições</h3><div class="pf-ck"><span class="pf-ok">✓</span><span><b>Valores:</b> ' + esc(c.valores || 'conforme escopo do projeto.') + '</span></div><div class="pf-ck"><span class="pf-ok">✓</span><span><b>Prazos:</b> ' + esc(c.prazos || 'definidos na proposta.') + '</span></div><div class="pf-ck"><span class="pf-ok">✓</span><span><b>Formas de pagamento:</b> ' + esc(c.pagamento || 'a combinar.') + '</span></div></div></div>' +
+    '<div class="pf-band"><h3>🤝 Possibilidades no Clube EA</h3><p>Além de contratar um serviço, você também pode convidar ' + esc(nome.split(' ')[0]) + ' para parcerias, colaborações e projetos conjuntos pelo <a href="#exchange">Exchange</a>.</p></div>' +
+    '<div class="rodape-acoes"><a class="bt bt-c" href="#profissionais">‹ Voltar ao catálogo</a></div>';
 }
 async function salvarProf(id) { await E().from('salvos').insert({ pessoa_id: S.sit.pessoa, profissional_id: id }); telaProf(id); }
 
