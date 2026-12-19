@@ -380,7 +380,7 @@ function desenharMenu() {
   if (S.sit.membro || equipe()) m += it('clube', 'casa', 'Meu Clube EA') + it('trilhas', 'livro', 'Trilhas e Materiais') + it('diagnostico', 'alvo', 'Diagnóstico e Jornada') + it('programas', 'pessoas', 'Programas') +
     it('profissionais', 'pessoa', 'Profissionais') + it('solicitacoes', 'documento', 'Solicitações') + it('historico', 'documento', 'Histórico de atendimentos') + it('exchange', 'troca', 'Exchange') + it('comunidade', 'rede', 'Comunidade');
   else if (!equipe() && !S.sit.profissional) m += it('renovar', 'casa', 'Minha assinatura');
-  if (S.sit.profissional || equipe()) m += '<h4>Área do Profissional</h4>' + it('p-perfil', 'pessoa', 'Meu perfil profissional') + it('p-servicos', 'estrela', 'Meus serviços') + it('p-sol', 'documento', 'Solicitações recebidas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
+  if (S.sit.profissional || equipe()) m += '<h4>Área do Profissional</h4>' + it('p-perfil', 'pessoa', 'Meu perfil profissional') + it('p-servicos', 'estrela', 'Meus serviços') + it('p-sol', 'documento', 'Solicitações recebidas') + (S.sit.membro ? '' : (equipe() ? '' : it('exchange', 'troca', 'Exchange')) + it('comunidade', 'rede', 'Comunidade'));
   if (equipe()) {
     m += '<h4>Gestão</h4>' + it('g-admin', 'engrenagem', 'Administração') + it('g-painel', 'grafico', 'Painel da Gestão');
     if (S.sit.gestao_diagnosticos > 0) m += it('g-diag', 'alvo', 'Diagnósticos e Jornadas');
@@ -409,8 +409,8 @@ async function rota() {
     comunidade: telaComunidade, exchange: telaExchange, programa: telaPrograma, historico: telaHistorico, 'g-admin': gAdmin, 'g-pedidos': gPedidos, 'g-exchange': gExchange, grupo: telaGrupo, conversas: telaConversas, conv: telaConv, 'p-perfil': pPerfil, 'p-servicos': pServicos, 'p-sol': pSol,
     'g-prof': gProf, 'g-sol': gSol, 'g-conv': gConv, 'g-grupos': gGrupos,
     'g-painel': gPainel, 'g-diag': gDiag, 'g-analise': gAnalise, 'g-liberar': gLiberar, 'g-membros': gMembros, 'g-trilhas': gTrilhas, 'g-area': gArea, 'g-recursos': gRecursos, 'g-perguntas': gPerguntas, 'g-config': gConfig, 'g-equipe': gEquipe };
-  const membroSo = ['programa', 'clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas', 'plano', 'ano', 'calendario', 'nova-sol', 'conversas', 'exchange'];
-  const participa = ['profissionais', 'prof', 'solicitacoes', 'sol', 'historico', 'comunidade', 'grupo', 'conv'];
+  const membroSo = ['programa', 'clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas', 'plano', 'ano', 'calendario', 'nova-sol', 'conversas'];
+  const participa = ['exchange', 'profissionais', 'prof', 'solicitacoes', 'sol', 'historico', 'comunidade', 'grupo', 'conv'];
   if (participa.indexOf(nome) >= 0 && !(S.sit.membro || S.sit.profissional || equipe())) return telaRenovar();
   if (['p-perfil', 'p-servicos', 'p-sol'].indexOf(nome) >= 0 && !S.sit.profissional && !equipe()) return telaRenovar();
   if (membroSo.indexOf(nome) >= 0 && !S.sit.membro && !equipe()) return telaRenovar();
@@ -717,21 +717,27 @@ async function cancelarPedido(id) { if (!confirm('Cancelar este pedido?')) retur
 
 /* ---------- Exchange ---------- */
 const CAT_EX = { produto: 'Produto', servico: 'Serviço', conhecimento: 'Conhecimento', parceria: 'Parceria' };
-let EX = { aba: 'mural', filtro: '' };
+let EX = { aba: 'mural', filtro: '', tipo: 'oferco' };
+const podeEx = () => !!(S.sit.membro || S.sit.profissional || equipe());
 async function telaExchange() {
   const [{ data: of }, { data: pr }] = await Promise.all([E().from('exchange_ofertas').select('*').order('criado_em', { ascending: false }).limit(300), E().from('exchange_propostas').select('*').order('criado_em', { ascending: false })]);
   const ofs = of || [], prs = pr || [], minhas = ofs.filter(o => o.pessoa_id === S.sit.pessoa), mural = ofs.filter(o => o.situacao === 'ativa' && o.pessoa_id !== S.sit.pessoa && (!EX.filtro || o.tipo === EX.filtro));
   const ns = await nomesDe(ofs.map(o => o.pessoa_id).concat(prs.map(p => p.proponente_id)));
   const nome = id => esc((ns[id] || {}).nome || '') + (ns[id] && ns[id].negocio ? ' <span class="nota">· ' + esc(ns[id].negocio) + '</span>' : '');
   const tagT = t => '<span class="chip ' + (t === 'oferco' ? 'l' : '') + '">' + (t === 'oferco' ? 'Ofereço' : 'Procuro') + '</span>';
-  let corpo = '';
-  if (EX.aba === 'mural') corpo = '<div style="margin-bottom:10px"><button class="bt bt-s ' + (!EX.filtro ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'\';telaExchange()">Todas</button> <button class="bt bt-s ' + (EX.filtro === 'oferco' ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'oferco\';telaExchange()">Ofereço</button> <button class="bt bt-s ' + (EX.filtro === 'procuro' ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'procuro\';telaExchange()">Procuro</button></div>' +
-    '<div class="grade">' + (mural.length ? mural.map(o => { const ja = prs.find(p => p.oferta_id === o.id && p.proponente_id === S.sit.pessoa && ['enviada', 'aceita'].indexOf(p.situacao) >= 0);
+  function cartao(o) { const ja = prs.find(p => p.oferta_id === o.id && p.proponente_id === S.sit.pessoa && ['enviada', 'aceita'].indexOf(p.situacao) >= 0);
       return '<div class="card">' + tagT(o.tipo) + '<span class="chip">' + CAT_EX[o.categoria] + '</span><h3 style="margin-top:8px">' + esc(o.titulo) + '</h3><p class="nota" style="font-size:14px;white-space:pre-line">' + esc(o.descricao) + '</p>' +
         (o.valor_referencia ? '<p class="nota"><b>Valor de referência:</b> ' + esc(o.valor_referencia) + '</p>' : '') + '<p class="nota">' + nome(o.pessoa_id) + '</p>' +
-        (ja ? '<span class="chip ok">✓ Proposta ' + (ja.situacao === 'aceita' ? 'aceita' : 'enviada') + '</span>' : (S.sit.membro ? '<button class="bt bt-r bt-s" onclick="propor(\'' + o.id + '\')">Propor troca</button>' : '')) +
-        (S.sit.gestao_clube >= 2 ? ' <button class="bt bt-c bt-s" onclick="tirarOferta(\'' + o.id + '\')">Tirar do ar</button>' : '') + '<div id="prop_' + o.id + '"></div></div>'; }).join('') : '<p class="nota">Nenhuma oferta no momento.</p>') + '</div>';
-  else if (EX.aba === 'minhas') corpo = (S.sit.membro ? '<div class="card"><h3>Nova oferta</h3><div class="f2"><div><label>Tipo</label><select id="exT"><option value="oferco">Ofereço</option><option value="procuro">Procuro</option></select></div><div><label>Categoria</label><select id="exC">' +
+        (ja ? '<span class="chip ok">✓ Proposta ' + (ja.situacao === 'aceita' ? 'aceita' : 'enviada') + '</span>' : (podeEx() ? '<button class="bt bt-r bt-s" onclick="propor(\'' + o.id + '\')">🤝 Tenho interesse: propor troca</button>' : '')) +
+        (S.sit.gestao_clube >= 2 ? ' <button class="bt bt-c bt-s" onclick="tirarOferta(\'' + o.id + '\')">Tirar do ar</button>' : '') + '<div id="prop_' + o.id + '"></div></div>'; }
+  const minhasAt = minhas.filter(o => o.situacao === 'ativa');
+  const combina = ofs.filter(o => o.situacao === 'ativa' && o.pessoa_id !== S.sit.pessoa && minhasAt.some(m => m.categoria === o.categoria && m.tipo !== o.tipo));
+  let corpo = '';
+  const combos = !podeEx() ? '' : (minhasAt.length ? '<div class="card" style="margin-bottom:14px;border:2px solid var(--l2)"><h3>✨ Combinações para você</h3><p class="nota">Ofertas que combinam com o que você publicou (quem oferece o que você procura, e quem procura o que você oferece).</p>' + (combina.length ? '<div class="grade" style="margin-top:10px">' + combina.map(o => cartao(o).replace('id="prop_' + o.id + '"', 'id="propc_' + o.id + '"').replace('propor(\'' + o.id + '\')', 'propor(\'' + o.id + '\',\'propc_\')')).join('') + '</div>' : '<p class="nota">Ainda não há combinações. Assim que alguém publicar algo compatível, aparece aqui.</p>') + '</div>'
+    : '<div class="card" style="margin-bottom:14px"><h3>✨ Combinações para você</h3><p class="nota">Publique o que você oferece ou procura e o portal mostra aqui quem combina com você.</p></div>');
+  if (EX.aba === 'mural') corpo = '<div style="margin-bottom:10px"><button class="bt bt-s ' + (!EX.filtro ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'\';telaExchange()">Todas</button> <button class="bt bt-s ' + (EX.filtro === 'oferco' ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'oferco\';telaExchange()">Ofereço</button> <button class="bt bt-s ' + (EX.filtro === 'procuro' ? 'bt-r' : 'bt-c') + '" onclick="EX.filtro=\'procuro\';telaExchange()">Procuro</button></div>' +
+    '<div class="grade">' + (mural.length ? mural.map(cartao).join('') : '<p class="nota">Nenhuma oferta no momento.</p>') + '</div>';
+  else if (EX.aba === 'minhas') corpo = (podeEx() ? '<div class="card" id="exNova"><h3>Publicar no Exchange</h3><p class="nota">Conte o que você oferece ou o que você procura. O portal mostra as combinações com as outras participantes.</p><div class="f2"><div><label>Tipo</label><select id="exT"><option value="oferco"' + (EX.tipo === 'oferco' ? ' selected' : '') + '>Ofereço</option><option value="procuro"' + (EX.tipo === 'procuro' ? ' selected' : '') + '>Procuro</option></select></div><div><label>Categoria</label><select id="exC">' +
       Object.keys(CAT_EX).map(k => '<option value="' + k + '">' + CAT_EX[k] + '</option>').join('') + '</select></div></div><label>Título *</label><input id="exTi" maxlength="100"><label>Descrição *</label><textarea id="exD" maxlength="2000"></textarea>' +
       '<label>Valor de referência (para a equivalência)</label><input id="exV" placeholder="Ex.: equivale a R$ 150"><p><button class="bt bt-l" onclick="novaOferta()">Publicar no Exchange</button></p><div class="msg" id="msgEx"></div></div>' : '') +
     minhas.map(o => '<div class="card" style="margin-top:12px">' + tagT(o.tipo) + ' <b class="tit" style="color:var(--r2);font-size:18px">' + esc(o.titulo) + '</b> <span class="chip">' + (o.situacao === 'ativa' ? 'Ativa' : (o.situacao === 'removida' ? 'Removida pela gestão' : 'Encerrada')) + '</span>' +
@@ -743,11 +749,14 @@ async function telaExchange() {
       return '<div class="item"><div style="flex:1"><b>' + esc(o.titulo || 'Oferta') + '</b> <span class="nota">de ' + nome(o.pessoa_id) + '</span><small>' + esc(p.mensagem) + '</small>' + (p.acordo ? '<small><b>Acordo:</b> ' + esc(p.acordo) + '</small>' : '') + '</div>' +
         (p.situacao === 'aceita' ? '<span class="chip ok">Aceita</span> <button class="bt bt-c bt-s" onclick="verContato(\'' + p.id + '\',this)">Ver contato</button>' : '<span class="chip">' + ({ enviada: 'Aguardando resposta', recusada: 'Recusada', cancelada: 'Cancelada' })[p.situacao] + '</span>') + '</div>'; }).join('') || '<p class="nota">Nenhuma proposta enviada.</p>') + '</div>';
   $('tela').innerHTML = cab('Meu Clube EA › Exchange', '<b>Exchange</b> · Colaboração e Troca', 'Troca de produtos, serviços e conhecimentos entre membros, com equivalência de valores, e formação de parcerias. O contato é liberado somente após o aceite.') +
+    '<div class="card" style="background:linear-gradient(120deg,var(--r3),var(--r2));color:#fff;margin-bottom:14px"><h3 style="color:#fff">Quero participar do Exchange</h3><p style="opacity:.9;margin:4px 0 12px">Membras e profissionais do Clube EA podem oferecer e procurar produtos, serviços, conhecimentos e parcerias.</p>' +
+    (podeEx() ? '<button class="bt bt-l" onclick="EX.aba=\'minhas\';EX.tipo=\'oferco\';telaExchange()">➕ Publicar o que eu ofereço</button> <button class="bt bt-c" style="background:#fff" onclick="EX.aba=\'minhas\';EX.tipo=\'procuro\';telaExchange()">🔎 Publicar o que eu procuro</button>' : '<a class="bt bt-l" href="#renovar">Assinar o Clube EA para participar</a>') + '</div>' +
+    (EX.aba === 'mural' ? combos : '') +
     '<div class="abas" style="grid-template-columns:repeat(3,1fr)">' + [['mural', 'Ofertas do Clube'], ['minhas', 'Minhas ofertas'], ['enviadas', 'Propostas que enviei']].map(a => '<button class="' + (EX.aba === a[0] ? 'ativo' : '') + '" onclick="EX.aba=\'' + a[0] + '\';telaExchange()">' + a[1] + '</button>').join('') + '</div>' + corpo +
     '<div class="g2" style="margin-top:14px;grid-template-columns:1fr 1fr"><div class="card"><h3>Responsabilidades nas trocas</h3><p class="nota">✓ Descrever as ofertas com clareza.<br>✓ Cumprir o que foi acordado.<br>✓ Tratar o outro participante com respeito.<br>✓ Registrar por escrito o combinado.<br>✓ Resolver ajustes entre as partes, acionando a gestão (mediação do Exchange, em Programas) só quando necessário.</p></div>' +
     '<div class="card" style="background:var(--pes)"><h3>O que o Exchange não é</h3><p class="nota">Não é uma plataforma em que o MAP vende serviços dos participantes, não é garantia de contratação e não é um serviço gratuito de execução prestado pela equipe do MAP. É uma rede estruturada de colaboração entre membros. Não há cobrança por troca.</p></div></div>';
 }
-function propor(id) { $('prop_' + id).innerHTML = '<label>Sua proposta *</label><textarea id="pp_m' + id + '" maxlength="2000"></textarea><label>O que você oferece em troca</label><input id="pp_t' + id + '"><p><button class="bt bt-l bt-s" onclick="enviarProposta(\'' + id + '\')">Enviar proposta</button></p>'; }
+function propor(id, pre) { $((pre || 'prop_') + id).innerHTML = '<label>Sua proposta *</label><textarea id="pp_m' + id + '" maxlength="2000"></textarea><label>O que você oferece em troca</label><input id="pp_t' + id + '"><p><button class="bt bt-l bt-s" onclick="enviarProposta(\'' + id + '\')">Enviar proposta</button></p>'; }
 async function enviarProposta(id) { const m = $('pp_m' + id).value.trim(); if (m.length < 5) return; const { error } = await E().from('exchange_propostas').insert({ oferta_id: id, proponente_id: S.sit.pessoa, mensagem: m, em_troca: $('pp_t' + id).value.trim() || null }); if (error) return alert(error.message); telaExchange(); }
 async function novaOferta() {
   const d = { pessoa_id: S.sit.pessoa, tipo: $('exT').value, categoria: $('exC').value, titulo: $('exTi').value.trim(), descricao: $('exD').value.trim(), valor_referencia: $('exV').value.trim() || null };
