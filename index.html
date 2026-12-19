@@ -372,6 +372,7 @@ document.addEventListener('click', function (ev) {
 });
 async function carregarSituacao() { const { data } = await E().rpc('minha_situacao'); S.sit = data || {}; }
 const equipe = () => S.sit && (S.sit.gestao_clube > 0 || S.sit.gestao_conteudos > 0 || S.sit.gestao_diagnosticos > 0 || S.sit.gestao_equipe > 0);
+const admin = () => !!(S.sit && S.sit.gestao_clube >= 3);
 
 /* ---------- Menu ---------- */
 function desenharMenu() {
@@ -627,7 +628,7 @@ async function telaTrilhas() {
     E().from('areas').select('*').eq('situacao', 'ativa').order('ordem'),
     E().from('jornada').select('area_id').eq('pessoa_id', S.sit.pessoa).eq('situacao', 'ativo').not('area_id', 'is', null),
     E().from('progresso').select('etapa_id').eq('pessoa_id', S.sit.pessoa)]);
-  const lib = (j || []).map(x => x.area_id);
+  const lib = admin() ? (ar || []).map(a => a.id) : (j || []).map(x => x.area_id);
   const { data: et } = lib.length ? await E().from('etapas').select('id, area_id').eq('situacao', 'publicada') : { data: [] };
   const feitas = (pr || []).map(x => x.etapa_id);
   const pct = id => { const es = (et || []).filter(e => e.area_id === id); return es.length ? Math.round(es.filter(e => feitas.indexOf(e.id) >= 0).length * 100 / es.length) : 0; };
@@ -685,15 +686,16 @@ async function telaProgramas() {
     E().from('jornada').select('recurso_id').eq('pessoa_id', S.sit.pessoa).eq('situacao', 'ativo').not('recurso_id', 'is', null),
     E().from('pedidos').select('*').eq('pessoa_id', S.sit.pessoa).order('criado_em', { ascending: false }), E().from('mentorias').select('ativa_ate').eq('pessoa_id', S.sit.pessoa).maybeSingle()]);
   const lib = (j || []).map(x => x.recurso_id), ps = pd || [], mentoria = mt && mt.ativa_ate >= new Date().toISOString().slice(0, 10);
-  const usou = t => ps.some(p => p.tipo === t && p.ano === ano && p.situacao !== 'cancelado');
+  const usada = ps.filter(p => /^analise_/.test(p.tipo) && p.ano === ano && p.situacao !== 'cancelado')[0];
+  const usou = t => !!usada;
   const acao = r => r.nome === 'Exchange' ? '<a class="bt bt-l bt-s" href="#exchange">Acessar ›</a>' : (r.nome === 'Permission To Dance' ? '<a class="bt bt-r bt-s" href="#profissionais">Ver profissionais ›</a> ' : '') +
     (PROG_TIPO[r.nome] ? '<button class="bt bt-c bt-s" onclick="abrirPedido(\'' + PROG_TIPO[r.nome] + '\')">' + (r.nome === 'E.A. Tá ON' ? 'Entrar na fila' : 'Fazer um pedido') + '</button>' : '');
   $('tela').innerHTML = cab('Meu Clube EA › Pedidos e Programas', 'Pedidos e Programas do <b>Empreende Army</b>', 'Acesse os programas, serviços e ações de apoio ao seu desenvolvimento empreendedor.') +
     '<div class="grade">' + (rc || []).map(r => '<div class="card">' + ic(r.nome === 'Exchange' ? 'troca' : (r.nome === 'Permission To Dance' ? 'maleta' : 'pessoas'), 'l') + '<h3 style="margin-top:8px">' + esc(r.nome) + '</h3>' +
       (lib.indexOf(r.id) >= 0 ? '<span class="chip ok">✓ Indicado na sua jornada</span>' : '') + '<p class="nota" style="font-size:14px">' + esc(r.descricao || '') + '</p>' + acao(r) + (PROG_SLUG[r.nome] ? ' <a class="bt bt-c bt-s" href="#programa/' + PROG_SLUG[r.nome] + '">Saiba mais ›</a>' : '') + '</div>').join('') + '</div>' +
-    '<div class="card" style="margin-top:14px"><h3>Análises gratuitas</h3><p class="nota">Você tem direito a <b>uma análise gratuita de cada tipo por ano</b>' + (mentoria ? '. Com a sua mentoria ativa, você pode pedir outras.' : '. Depois disso, novas análises ficam disponíveis com a mentoria ativa.') + '</p><div class="grade">' +
+    '<div class="card" style="margin-top:14px"><h3>Análise gratuita do ano</h3><p class="nota">O seu plano inclui <b>1 análise gratuita por ano</b>, à sua escolha entre os 3 tipos abaixo. No ano seguinte, você pode escolher outro tipo.' + (mentoria ? ' Com a sua mentoria ativa, você pode pedir outras análises.' : ' Outras análises no mesmo ano ficam disponíveis com a mentoria ativa.') + '</p><div class="grade">' +
       ['analise_rede', 'analise_negocio', 'analise_precificacao'].map(t => '<div class="mod ' + (usou(t) && !mentoria ? '' : 'l') + '"><h3>' + TIPOS_PED[t].replace('Análise de ', 'Análise de<br>') + '</h3>' +
-        (usou(t) && !mentoria ? '<span class="chip">✓ Usada em ' + ano + '</span>' : '<button class="bt bt-l bt-s" onclick="abrirPedido(\'' + t + '\')">Pedir análise</button>') + '</div>').join('') + '</div></div>' +
+        (usou(t) && !mentoria ? '<span class="chip">' + (usada.tipo === t ? '✓ Sua análise gratuita de ' + ano : 'Disponível em ' + (ano + 1)) + '</span>' : '<button class="bt bt-l bt-s" onclick="abrirPedido(\'' + t + '\')">Pedir análise</button>') + '</div>').join('') + '</div></div>' +
     '<div id="formPed"></div>' +
     '<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Meus pedidos</h3><button class="bt bt-c bt-s" onclick="abrirPedido(\'outra\')">+ Outro pedido de ajuda</button></div>' +
     (ps.length ? ps.map(p => '<div class="item"><div style="flex:1"><b>' + esc(TIPOS_PED[p.tipo]) + '</b> <span class="nota">· ' + esc(p.codigo) + ' · ' + dataBR(p.criado_em) + '</span> ' + chipPed(p.situacao) +
@@ -711,7 +713,7 @@ async function enviarPedido2(t) {
   const d = { pessoa_id: S.sit.pessoa, tipo: t, descricao: $('pdD').value.trim(), links: $('pdL').value.trim() || null };
   if (d.descricao.length < 5) return msg('msgPd', 'Descreva o seu pedido.', 'erro');
   const { error } = await E().from('pedidos').insert(d);
-  if (error) return msg('msgPd', /row-level|policy/i.test(error.message) ? 'Você já usou a análise gratuita deste tipo neste ano. Novas análises ficam disponíveis com a mentoria ativa.' : error.message, 'erro');
+  if (error) return msg('msgPd', /row-level|policy/i.test(error.message) ? 'Você já usou a sua análise gratuita deste ano. Outras análises ficam disponíveis com a mentoria ativa ou no próximo ano.' : error.message, 'erro');
   telaProgramas();
 }
 async function cancelarPedido(id) { if (!confirm('Cancelar este pedido?')) return; const { error } = await E().rpc('cancelar_pedido', { p_id: id }); if (error) return alert(error.message); telaProgramas(); }
@@ -1011,6 +1013,7 @@ iniciar();
 /* =================== FERRAMENTAS DA JORNADA =================== */
 const FERR = { plano_negocio: ['#plano', 'Plano de Negócio e Metas', 'grafico'], planejamento_ano: ['#ano', 'Planejamento do Ano', 'calendario'], calendario: ['#calendario', 'Calendário de Conteúdos', 'video'] };
 async function ferrLiberadas() {
+  if (admin()) { const { data: rs } = await E().from('recursos').select('chave, nome'); const m = {}; (rs || []).forEach(x => { if (x.chave) m[x.chave] = x.nome; }); Object.keys(FERR).forEach(k => { m[k] = m[k] || FERR[k][1]; }); return m; }
   const { data } = await E().from('jornada').select('recurso:recursos(chave, nome, tipo)').eq('pessoa_id', S.sit.pessoa).eq('situacao', 'ativo').not('recurso_id', 'is', null);
   const m = {}; (data || []).forEach(x => { if (x.recurso && x.recurso.chave) m[x.recurso.chave] = x.recurso.nome; }); return m;
 }
@@ -1175,7 +1178,7 @@ function filtrarProf() {
 async function telaProf(id) {
   const [{ data: p }, { data: sv }, { data: sl }] = await Promise.all([E().from('profissionais').select('*').eq('pessoa_id', id).single(), E().from('servicos').select('*').eq('profissional_id', id).eq('situacao', 'ativo').order('ordem'),
     E().from('salvos').select('profissional_id').eq('pessoa_id', S.sit.pessoa).eq('profissional_id', id)]);
-  const c = p.condicoes || {}, podeSol = S.sit.membro && S.sit.diagnostico === 'liberado', salvo = sl && sl.length;
+  const c = p.condicoes || {}, podeSol = ((S.sit.membro && S.sit.diagnostico === 'liberado') || admin()), salvo = sl && sl.length;
   const nome = p.nome_exibicao || '', ini = nome.split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
   const fotoG = p.foto && /^https:\/\//.test(p.foto) ? '<img src="' + esc(p.foto) + '" alt="">' : '<div class="pf-ini">' + esc(ini) + '</div>';
   const lst = (arr, cls) => (arr || []).map(x => '<div class="' + cls + '">' + (cls === 'pf-ck' ? '<span class="pf-ok">✓</span>' : ICONES.estrela) + '<span>' + esc(x) + '</span></div>').join('') || '<p class="nota">Não informado.</p>';
@@ -1272,7 +1275,7 @@ async function telaSolicitacoes() {
   const ver = S.sit.profissional && !S.sit.membro ? 'profissional_id' : 'solicitante_id';
   const { data } = await E().from('solicitacoes').select('*').eq(ver, S.sit.pessoa).order('criado_em', { ascending: false });
   const ls = data || [], ns = await nomesDe(ls.map(s => ver === 'solicitante_id' ? s.profissional_id : s.solicitante_id));
-  const podeSol = S.sit.membro && S.sit.diagnostico === 'liberado';
+  const podeSol = ((S.sit.membro && S.sit.diagnostico === 'liberado') || admin());
   $('tela').innerHTML = cab('Meu Clube EA › Solicitações', 'Solicitações aos <b>Profissionais</b>', 'Peça serviços, orientações ou apoio especializado aos profissionais parceiros do Clube EA e acompanhe o andamento aqui.',
     (podeSol ? '<a class="bt bt-r" href="#nova-sol">➤ Nova solicitação</a> ' : '') + '<a class="bt bt-c" href="#historico">Histórico e registro</a>') +
     (podeSol ? '' : '<div class="aviso" style="margin-bottom:12px">As solicitações aos profissionais ficam disponíveis depois que a sua jornada personalizada é liberada pela Gestão Geral.</div>') +
@@ -1281,7 +1284,7 @@ async function telaSolicitacoes() {
     '<div class="card" style="background:var(--pes)"><h3>Importante</h3><p class="nota">Descreva sua solicitação com clareza, incluindo objetivos, prazos, escopo e referências. O profissional poderá aceitar ou recusar e combina valor e pagamento diretamente com você, fora do portal.</p></div></div>';
 }
 async function telaNovaSol(pid) {
-  if (!(S.sit.membro && S.sit.diagnostico === 'liberado')) { location.hash = 'solicitacoes'; return; }
+  if (!(((S.sit.membro && S.sit.diagnostico === 'liberado') || admin()))) { location.hash = 'solicitacoes'; return; }
   const [{ data: ps }, { data: sv }] = await Promise.all([E().from('profissionais').select('pessoa_id, nome_exibicao, especialidade').eq('publicado', true).eq('aprovado', true).order('nome_exibicao'), E().from('servicos').select('id, profissional_id, titulo').eq('situacao', 'ativo').order('ordem')]);
   G.svs = sv || [];
   $('tela').innerHTML = cab('Meu Clube EA › Solicitações › Nova', 'Nova <b>solicitação</b>', 'Escolha um profissional e um serviço do catálogo e descreva a sua necessidade.') +
@@ -1593,6 +1596,134 @@ const MAPC = (function () {
   css.textContent = '.mapc{margin:6px 0 10px;text-align:left}.mapc-t{font-size:12px;font-weight:700;color:#5A189A;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}.mapc-l{display:flex;gap:6px;align-items:center;margin-bottom:6px}.mapc-b{flex:1;display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e3d5f5;border-radius:14px;background:#faf6ff;cursor:pointer;font:inherit;text-align:left}.mapc-b:hover{border-color:#7B2CBF;background:#f3eaff}.mapc-av{width:34px;height:34px;border-radius:50%;background:#FF7900;color:#fff;display:grid;place-items:center;font-weight:800;flex:none}.mapc-n{flex:1;min-width:0}.mapc-n b{display:block;color:#3C096C;font-size:14px}.mapc-n small{display:block;color:#6b5a80;font-size:12px;overflow:hidden;text-overflow:ellipsis}.mapc-ir{color:#FF6000;font-weight:700;font-size:13px}.mapc-x{border:0;background:none;color:#9a8aad;font-size:20px;cursor:pointer;padding:4px 8px}';
   document.head.appendChild(css);
   return { guardar, esquecer, nome, entrarCom, trocar, sair, pintar, ler };
+})();
+</script>
+<script>
+
+/* ---------- Modo de edição da administradora (textos e imagens do portal) ---------- */
+const EDT = { tx: {}, on: false, carregado: false, ocupado: false, alvo: null };
+const edtPode = () => !!(S.sit && S.sit.gestao_clube >= 3);
+function edtHash(t) { t = String(t || '').replace(/\s+/g, ' ').trim(); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + '.' + t.length; }
+function edtRota() { return (location.hash.replace(/^#/, '').split('/')[0]) || 'inicio'; }
+function edtLimpo(html) {
+  const d = document.createElement('div'); d.innerHTML = html;
+  const ok = { B: 1, STRONG: 1, I: 1, EM: 1, BR: 1, U: 1 };
+  (function lim(n) { [...n.childNodes].forEach(c => { if (c.nodeType === 1) { if (!ok[c.tagName]) { c.replaceWith(...c.childNodes); } else { [...c.attributes].forEach(a => c.removeAttribute(a.name)); lim(c); } } }); })(d);
+  [...d.querySelectorAll('*')].forEach(c => { if (!ok[c.tagName]) c.replaceWith(...c.childNodes); });
+  return d.innerHTML.trim();
+}
+const EDT_SEL = 'h1,h2,h3,h4,p,li,small,label,td,th,.nota,.chip,.tit,.bt,.pf-b1,.pf-b2,.mod h3,.item b,.t,figcaption,blockquote';
+function edtTextual(el) {
+  if (el.closest('#edtBarra,#edtBotao,input,textarea,select,script,style,.modal:not(.oculto) input')) return false;
+  if (!el.textContent.trim()) return false;
+  return [...el.children].every(c => /^(B|STRONG|I|EM|BR|U|SMALL|SPAN)$/.test(c.tagName) && !c.children.length);
+}
+async function edtCarregar() {
+  try { const { data } = await E().from('textos_portal').select('chave, tipo, valor'); EDT.tx = {}; (data || []).forEach(r => { EDT.tx[r.chave] = r; }); EDT.carregado = true; edtAplicar(); } catch (e) {}
+}
+function edtAplicar() {
+  if (EDT.ocupado || !EDT.carregado) return;
+  EDT.ocupado = true;
+  try {
+    const rota = edtRota();
+    document.querySelectorAll(EDT_SEL).forEach(el => {
+      if (el.isContentEditable || !edtTextual(el)) return;
+      if (!el.dataset.txo) { el.dataset.txo = edtHash(el.textContent); el.dataset.txh = el.innerHTML; }
+      const o = EDT.tx['t:' + rota + ':' + el.dataset.txo];
+      if (o && el.innerHTML !== o.valor) el.innerHTML = o.valor;
+    });
+    document.querySelectorAll('img').forEach(im => {
+      if (im.closest('#edtBarra')) return;
+      if (!im.dataset.txo) im.dataset.txo = edtHash(im.getAttribute('src') || '');
+      const o = EDT.tx['i:' + rota + ':' + im.dataset.txo];
+      if (o && im.getAttribute('src') !== o.valor) im.setAttribute('src', o.valor);
+    });
+    document.querySelectorAll('[style*="background-image"]').forEach(b => {
+      const m = (b.getAttribute('style') || '').match(/url\(['"]?([^'")]+)/); if (!m) return;
+      if (!b.dataset.txo) b.dataset.txo = edtHash(m[1]);
+      const o = EDT.tx['i:' + rota + ':' + b.dataset.txo];
+      if (o && m[1] !== o.valor) b.style.backgroundImage = 'url("' + o.valor + '")';
+    });
+  } finally { EDT.ocupado = false; }
+}
+let edtT = null;
+new MutationObserver(() => { if (EDT.ocupado) return; clearTimeout(edtT); edtT = setTimeout(() => { edtAplicar(); edtBotao(); }, 120); }).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener('hashchange', () => setTimeout(edtAplicar, 50));
+function edtBotao() {
+  let b = document.getElementById('edtBotao');
+  if (!edtPode()) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('button'); b.id = 'edtBotao'; b.type = 'button';
+    b.onclick = () => { EDT.on = !EDT.on; document.body.classList.toggle('edt-on', EDT.on); edtFechar(); b.innerHTML = EDT.on ? '✓ Sair do modo de edição' : '✏️ Editar textos e imagens'; };
+    b.innerHTML = '✏️ Editar textos e imagens'; document.body.appendChild(b);
+  }
+}
+function edtFechar(cancelar) {
+  const el = EDT.alvo; EDT.alvo = null;
+  const bar = document.getElementById('edtBarra'); if (bar) bar.remove();
+  if (el) { if (cancelar && el.dataset.edtAntes != null) el.innerHTML = el.dataset.edtAntes; el.contentEditable = 'false'; el.removeAttribute('contenteditable'); el.classList.remove('edt-ativo'); }
+}
+function edtBarra(el, html) {
+  const bar = document.createElement('div'); bar.id = 'edtBarra'; bar.innerHTML = html;
+  document.body.appendChild(bar);
+  const r = el.getBoundingClientRect();
+  bar.style.top = Math.max(8, window.scrollY + r.top - bar.offsetHeight - 8) + 'px';
+  bar.style.left = Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - bar.offsetWidth - 8)) + 'px';
+  return bar;
+}
+async function edtSalvar(chave, tipo, valor) {
+  const { error } = valor == null ? await E().from('textos_portal').delete().eq('chave', chave)
+    : await E().from('textos_portal').upsert({ chave, tipo, valor, atualizado_por: S.sit.pessoa, atualizado_em: new Date().toISOString() });
+  if (error) { alert('Não foi possível salvar: ' + error.message); return false; }
+  if (valor == null) delete EDT.tx[chave]; else EDT.tx[chave] = { chave, tipo, valor };
+  return true;
+}
+document.addEventListener('click', async ev => {
+  if (!EDT.on || !edtPode()) return;
+  if (ev.target.closest('#edtBotao,#edtBarra')) return;
+  const rota = edtRota();
+  const img = ev.target.closest('img') || (ev.target.closest('[style*="background-image"]'));
+  const txt = !img && ev.target.closest(EDT_SEL);
+  if (!img && !(txt && edtTextual(txt))) return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (EDT.alvo && EDT.alvo === txt) return;
+  edtFechar(true);
+  if (img) {
+    const chave = 'i:' + rota + ':' + img.dataset.txo;
+    const bar = edtBarra(img, '<b>Imagem</b> <label class="bt bt-l bt-s" style="cursor:pointer">📷 Trocar imagem<input type="file" accept="image/*" style="display:none"></label>' +
+      (EDT.tx[chave] ? ' <button type="button" class="bt bt-c bt-s" data-a="orig">Voltar à original</button>' : '') + ' <button type="button" class="bt bt-c bt-s" data-a="x">Fechar</button><div class="nota" id="edtMsg" style="font-size:12px;margin-top:4px"></div>');
+    bar.querySelector('input').onchange = async function () {
+      $('edtMsg').textContent = 'Enviando…';
+      try { const url = await subirArquivo(this.files[0]); if (await edtSalvar(chave, 'imagem', url)) { edtFechar(); edtAplicar(); } }
+      catch (e) { $('edtMsg').textContent = e.message; }
+    };
+    bar.onclick = async e => { const a = e.target.dataset.a; if (a === 'x') edtFechar(); if (a === 'orig' && await edtSalvar(chave, 'imagem', null)) { edtFechar(); location.reload(); } };
+    return;
+  }
+  const el = txt, chave = 't:' + rota + ':' + el.dataset.txo;
+  el.dataset.edtAntes = el.innerHTML; EDT.alvo = el;
+  el.contentEditable = 'true'; el.classList.add('edt-ativo'); el.focus();
+  const bar = edtBarra(el, '<b>Texto</b> <button type="button" class="bt bt-l bt-s" data-a="ok">Salvar</button> <button type="button" class="bt bt-c bt-s" data-a="x">Cancelar</button>' +
+    (EDT.tx[chave] ? ' <button type="button" class="bt bt-c bt-s" data-a="orig">Voltar ao texto original</button>' : '') + '<div class="nota" style="font-size:12px;margin-top:4px">Ctrl+B deixa em negrito. A mudança vale para todas as pessoas.</div>');
+  bar.onclick = async e => {
+    const a = e.target.dataset.a; if (!a) return;
+    if (a === 'x') return edtFechar(true);
+    if (a === 'orig') { if (await edtSalvar(chave, 'texto', null)) { el.innerHTML = el.dataset.txh || el.dataset.edtAntes; edtFechar(); } return; }
+    const v = edtLimpo(el.innerHTML);
+    if (!v) { alert('O texto não pode ficar vazio. Use "Voltar ao texto original" ou Cancelar.'); return; }
+    if (await edtSalvar(chave, 'texto', v)) { el.innerHTML = v; edtFechar(); }
+  };
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && EDT.alvo) edtFechar(true); });
+(function edtIniciar() { if (typeof sb === 'undefined' || !sb) return setTimeout(edtIniciar, 400); edtCarregar(); })();
+(function () {
+  const c = document.createElement('style');
+  c.textContent = '#edtBotao{position:fixed;right:18px;bottom:18px;z-index:9998;border:0;border-radius:999px;padding:12px 18px;font:700 14px Montserrat,system-ui,sans-serif;color:#fff;background:linear-gradient(90deg,#6a1fb0,#d42a8b);box-shadow:0 8px 24px rgba(60,9,108,.35);cursor:pointer}' +
+    'body.edt-on ' + EDT_SEL.split(',').join(':hover,body.edt-on ') + ':hover{outline:2px dashed #FF7900;outline-offset:2px;cursor:text}' +
+    'body.edt-on img:hover,body.edt-on [style*="background-image"]:hover{outline:3px dashed #FF7900;cursor:pointer}' +
+    '.edt-ativo{outline:2px solid #7B2CBF!important;background:#fffbe6;color:#222}' +
+    '#edtBarra{position:absolute;z-index:9999;background:#fff;border:1px solid #e3d5f5;border-radius:14px;padding:8px 10px;box-shadow:0 10px 30px rgba(60,9,108,.25);display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:520px;font-family:Montserrat,system-ui,sans-serif}';
+  document.head.appendChild(c);
 })();
 </script>
 </body>
