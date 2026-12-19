@@ -357,7 +357,7 @@ async function entrar() {
   S.pessoa = p || {};
   const nome = S.pessoa.nome_social || S.pessoa.nome || '';
   $('btEntrar').classList.add('oculto'); $('navPub').classList.add('oculto');
-  $('quem').classList.remove('oculto'); $('quemNome').textContent = 'Olá, ' + nome.split(' ')[0] + '!'; $('avIni').textContent = (nome[0] || 'A').toUpperCase();
+  $('quem').classList.remove('oculto'); $('quemNome').textContent = 'Olá, ' + nome.split(' ')[0] + '!'; try { const em = ((await sb.auth.getUser()).data.user || {}).email || ''; $('quemNome').innerHTML = esc('Olá, ' + nome.split(' ')[0] + '!') + '<small style="display:block;font-size:11px;opacity:.85;font-weight:400">' + esc(em) + ' · <a href="javascript:void(0)" onclick="sair()" style="color:inherit;text-decoration:underline">trocar de conta</a></small>'; } catch (e) {} $('avIni').textContent = (nome[0] || 'A').toUpperCase();
   $('publico').classList.add('oculto'); $('area').classList.remove('oculto');
   desenharMenu();
   window.onhashchange = rota; rota();
