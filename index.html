@@ -289,10 +289,44 @@ async function confirmarCodigo() {
 }
 async function sair() { await sb.auth.signOut(); location.hash = ''; location.reload(); }
 
+/* ---------- Cadastro de membro MAP (confere a matrícula no Cadastro Único) ---------- */
+const PORTA_API = 'https://script.google.com/macros/s/AKfycbwz6NQmrGFozCQ2g8i0PIavs0l2Ii0aM2Z-i6lAmqv4FhVdUMte-PmSGAFjFFXt8Or-/exec';
+const PORTA_CADASTRO = 'https://movimentoarmypower.github.io/porta-de-entrada/novo.html';
+async function conferirMembroMAP() {
+  try {
+    const { data } = await sb.auth.getSession();
+    const tok = data && data.session && data.session.access_token;
+    if (!tok) return { membro: false };
+    const r = await fetch(PORTA_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'portaisMembro', args: [tok] }), redirect: 'follow' });
+    const j = await r.json();
+    if (j && j.__erro !== undefined) return { membro: true, pendente: true };
+    const x = j && j.r;
+    if (!x || !x.ok) return { membro: true, pendente: true };
+    return x;
+  } catch (e) { return { membro: true, pendente: true }; }
+}
+function telaSemMatricula(nomePortal, email) {
+  let d = document.getElementById('semMatriculaMAP');
+  if (!d) { d = document.createElement('div'); d.id = 'semMatriculaMAP'; document.body.appendChild(d); }
+  d.setAttribute('style', 'position:fixed;inset:0;z-index:99999;background:rgba(30,8,50,.82);display:flex;align-items:center;justify-content:center;padding:18px;font-family:inherit');
+  d.innerHTML = '<div style="background:#fff;color:#2b1745;max-width:520px;width:100%;border-radius:18px;padding:26px 24px;box-shadow:0 10px 40px rgba(0,0,0,.3)">' +
+    '<div style="font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#c2185b">Cadastro de membro MAP</div>' +
+    '<h2 style="margin:8px 0 10px;font-size:22px;color:#3d0f6b">Para usar os serviços do ' + nomePortal + ', faça o seu cadastro de membro do MAP</h2>' +
+    '<p style="margin:0 0 10px;line-height:1.5">Não encontramos o e-mail <b>' + String(email || '').replace(/[&<>"]/g, '') + '</b> no cadastro de membros do MAP.</p>' +
+    '<p style="margin:0 0 16px;line-height:1.5;color:#6d5c85">O cadastro é gratuito. No MAP há serviços gratuitos para quem não pode pagar, e quem pode contribuir paga um valor social, que ajuda diretamente o profissional que doa o seu tempo para atender a comunidade. Depois do cadastro, entre de novo aqui com o mesmo e-mail.</p>' +
+    '<p style="margin:0 0 16px;line-height:1.5;color:#6d5c85;font-size:14px">Já é membro com outro e-mail? Saia e entre com o e-mail do seu cadastro.</p>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:10px"><a href="' + PORTA_CADASTRO + '" target="_blank" rel="noopener" style="background:linear-gradient(90deg,#6a1fb0,#d42a8b);color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:24px">Fazer meu cadastro gratuito</a>' +
+    '<button type="button" id="semMatSair" style="background:#fff;color:#6a1fb0;border:2px solid #6a1fb0;font:inherit;font-weight:700;padding:10px 20px;border-radius:24px;cursor:pointer">Sair e entrar com outro e-mail</button></div></div>';
+  document.getElementById('semMatSair').onclick = async function () { try { await sb.auth.signOut(); } catch (e) {} location.hash = ''; location.reload(); };
+}
 async function entrar() {
   const { error: e1 } = await N().rpc('vincular_minha_conta', { p_nome: null });
   if (e1) { await sb.auth.signOut(); abrirLogin(); return msg('msgLogin', e1.message, 'erro'); }
   await carregarSituacao();
+  if (!equipe() && !S.sit.profissional) {
+    const m = await conferirMembroMAP();
+    if (!m.membro) { const u = (await sb.auth.getUser()).data.user; telaSemMatricula('Empreende Army', u && u.email); return; }
+  }
   const { data: p } = await N().from('pessoas').select('id, nome, nome_social, codigo_map').eq('id', S.sit.pessoa).single();
   S.pessoa = p || {};
   const nome = S.pessoa.nome_social || S.pessoa.nome || '';
