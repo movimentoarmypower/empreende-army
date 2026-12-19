@@ -351,11 +351,11 @@ function desenharMenu() {
   const it = (h, n, t) => '<a href="#' + h + '" data-h="' + h + '">' + (ICONES[n] || '') + t + '</a>';
   let m = it('tela-inicial', 'casa', 'Tela inicial');
   if (S.sit.membro) m += it('clube', 'casa', 'Meu Clube EA') + it('trilhas', 'livro', 'Trilhas e Materiais') + it('diagnostico', 'alvo', 'Diagnóstico e Jornada') + it('programas', 'pessoas', 'Programas') +
-    it('profissionais', 'pessoa', 'Profissionais') + it('solicitacoes', 'documento', 'Solicitações') + it('exchange', 'troca', 'Exchange') + it('comunidade', 'rede', 'Comunidade');
+    it('profissionais', 'pessoa', 'Profissionais') + it('solicitacoes', 'documento', 'Solicitações') + it('historico', 'documento', 'Histórico de atendimentos') + it('exchange', 'troca', 'Exchange') + it('comunidade', 'rede', 'Comunidade');
   else if (!equipe() && !S.sit.profissional) m += it('renovar', 'casa', 'Minha assinatura');
   if (S.sit.profissional) m += '<h4>Área do Profissional</h4>' + it('p-perfil', 'pessoa', 'Meu perfil profissional') + it('p-servicos', 'estrela', 'Meus serviços') + it('p-sol', 'documento', 'Solicitações recebidas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
   if (equipe()) {
-    m += '<h4>Gestão</h4>' + it('g-painel', 'grafico', 'Painel da Gestão');
+    m += '<h4>Gestão</h4>' + it('g-admin', 'engrenagem', 'Administração') + it('g-painel', 'grafico', 'Painel da Gestão');
     if (S.sit.gestao_diagnosticos > 0) m += it('g-diag', 'alvo', 'Diagnósticos e Jornadas');
     if (S.sit.gestao_clube > 0) m += it('g-membros', 'pessoas', 'Membros e Assinaturas') + it('g-pedidos', 'sino', 'Pedidos') + it('g-prof', 'pessoa', 'Profissionais') + it('g-sol', 'documento', 'Solicitações') + it('g-exchange', 'troca', 'Exchange') + it('g-conv', 'conversa', 'Conversas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
     if (S.sit.gestao_conteudos > 0) m += it('g-grupos', 'rede', 'Grupos da comunidade');
@@ -379,11 +379,11 @@ async function rota() {
   marcarMenu(h);
   const [nome, arg] = h.split('/');
   const T = { clube: telaClube, perfil: telaPerfil, diagnostico: telaDiagnostico, resumo: telaResumo, trilhas: telaTrilhas, trilha: telaTrilha, programas: telaProgramas, renovar: telaRenovar, plano: telaPlano, ano: telaAno, calendario: telaCalendario, profissionais: telaProfissionais, prof: telaProf, solicitacoes: telaSolicitacoes, 'nova-sol': telaNovaSol, sol: telaSol,
-    comunidade: telaComunidade, exchange: telaExchange, 'g-pedidos': gPedidos, 'g-exchange': gExchange, grupo: telaGrupo, conversas: telaConversas, conv: telaConv, 'p-perfil': pPerfil, 'p-servicos': pServicos, 'p-sol': pSol,
+    comunidade: telaComunidade, exchange: telaExchange, programa: telaPrograma, historico: telaHistorico, 'g-admin': gAdmin, 'g-pedidos': gPedidos, 'g-exchange': gExchange, grupo: telaGrupo, conversas: telaConversas, conv: telaConv, 'p-perfil': pPerfil, 'p-servicos': pServicos, 'p-sol': pSol,
     'g-prof': gProf, 'g-sol': gSol, 'g-conv': gConv, 'g-grupos': gGrupos,
     'g-painel': gPainel, 'g-diag': gDiag, 'g-analise': gAnalise, 'g-liberar': gLiberar, 'g-membros': gMembros, 'g-trilhas': gTrilhas, 'g-area': gArea, 'g-recursos': gRecursos, 'g-perguntas': gPerguntas, 'g-config': gConfig, 'g-equipe': gEquipe };
-  const membroSo = ['clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas', 'plano', 'ano', 'calendario', 'nova-sol', 'conversas', 'exchange'];
-  const participa = ['profissionais', 'prof', 'solicitacoes', 'sol', 'comunidade', 'grupo', 'conv'];
+  const membroSo = ['programa', 'clube', 'perfil', 'diagnostico', 'resumo', 'trilhas', 'trilha', 'programas', 'plano', 'ano', 'calendario', 'nova-sol', 'conversas', 'exchange'];
+  const participa = ['profissionais', 'prof', 'solicitacoes', 'sol', 'historico', 'comunidade', 'grupo', 'conv'];
   if (participa.indexOf(nome) >= 0 && !(S.sit.membro || S.sit.profissional || equipe())) return telaRenovar();
   if (['p-perfil', 'p-servicos', 'p-sol'].indexOf(nome) >= 0 && !S.sit.profissional) return telaRenovar();
   if (membroSo.indexOf(nome) >= 0 && !S.sit.membro) return telaRenovar();
@@ -647,6 +647,7 @@ async function concluirEtapa(et, area) {
 /* ---------- Programas e pedidos ---------- */
 const TIPOS_PED = { analise_rede: 'Análise de rede social', analise_negocio: 'Análise de negócio', analise_precificacao: 'Análise de precificação', socorro_namjoon: 'Socorro Namjoon (mentoria)',
   ea_ta_on: 'E.A. Tá ON (fila da consultoria coletiva)', permission_to_dance: 'Permission To Dance (assessoria)', mediacao_exchange: 'Mediação do Exchange', outra: 'Outra ajuda' };
+const PROG_SLUG = { 'Socorro Namjoon': 'socorro-namjoon', 'E.A. Tá ON': 'ea-ta-on', 'Permission To Dance': 'permission-to-dance' };
 const PROG_TIPO = { 'Socorro Namjoon': 'socorro_namjoon', 'E.A. Tá ON': 'ea_ta_on', 'Permission To Dance': 'permission_to_dance' };
 const SIT_PED = { aberto: ['Aberto', 'l'], em_atendimento: ['Em atendimento', ''], respondido: ['Respondido', 'ok'], cancelado: ['Cancelado', ''] };
 const chipPed = s => '<span class="chip ' + SIT_PED[s][1] + '">' + SIT_PED[s][0] + '</span>';
@@ -661,7 +662,7 @@ async function telaProgramas() {
     (PROG_TIPO[r.nome] ? '<button class="bt bt-c bt-s" onclick="abrirPedido(\'' + PROG_TIPO[r.nome] + '\')">' + (r.nome === 'E.A. Tá ON' ? 'Entrar na fila' : 'Fazer um pedido') + '</button>' : '');
   $('tela').innerHTML = cab('Meu Clube EA › Pedidos e Programas', 'Pedidos e Programas do <b>Empreende Army</b>', 'Acesse os programas, serviços e ações de apoio ao seu desenvolvimento empreendedor.') +
     '<div class="grade">' + (rc || []).map(r => '<div class="card">' + ic(r.nome === 'Exchange' ? 'troca' : (r.nome === 'Permission To Dance' ? 'maleta' : 'pessoas'), 'l') + '<h3 style="margin-top:8px">' + esc(r.nome) + '</h3>' +
-      (lib.indexOf(r.id) >= 0 ? '<span class="chip ok">✓ Indicado na sua jornada</span>' : '') + '<p class="nota" style="font-size:14px">' + esc(r.descricao || '') + '</p>' + acao(r) + '</div>').join('') + '</div>' +
+      (lib.indexOf(r.id) >= 0 ? '<span class="chip ok">✓ Indicado na sua jornada</span>' : '') + '<p class="nota" style="font-size:14px">' + esc(r.descricao || '') + '</p>' + acao(r) + (PROG_SLUG[r.nome] ? ' <a class="bt bt-c bt-s" href="#programa/' + PROG_SLUG[r.nome] + '">Saiba mais ›</a>' : '') + '</div>').join('') + '</div>' +
     '<div class="card" style="margin-top:14px"><h3>Análises gratuitas</h3><p class="nota">Você tem direito a <b>uma análise gratuita de cada tipo por ano</b>' + (mentoria ? '. Com a sua mentoria ativa, você pode pedir outras.' : '. Depois disso, novas análises ficam disponíveis com a mentoria ativa.') + '</p><div class="grade">' +
       ['analise_rede', 'analise_negocio', 'analise_precificacao'].map(t => '<div class="mod ' + (usou(t) && !mentoria ? '' : 'l') + '"><h3>' + TIPOS_PED[t].replace('Análise de ', 'Análise de<br>') + '</h3>' +
         (usou(t) && !mentoria ? '<span class="chip">✓ Usada em ' + ano + '</span>' : '<button class="bt bt-l bt-s" onclick="abrirPedido(\'' + t + '\')">Pedir análise</button>') + '</div>').join('') + '</div></div>' +
@@ -1153,13 +1154,82 @@ async function telaProf(id) {
 }
 async function salvarProf(id) { await E().from('salvos').insert({ pessoa_id: S.sit.pessoa, profissional_id: id }); telaProf(id); }
 
+
+/* ---------- Páginas dos programas (Socorro Namjoon, E.A. Tá ON, Permission To Dance) ---------- */
+const PROG_PAG = {
+  'socorro-namjoon': { nome: 'Socorro Namjoon', selo: 'Mentoria', icone: 'broto', sub: 'Desenvolvimento para o seu negócio, com orientação, planejamento e acompanhamento.',
+    como: [['Diagnóstico', 'Mapeamento das suas necessidades e desafios.'], ['Planejamento', 'Definição da estratégia para sua evolução.'], ['Plano de ação', 'Ações práticas e organizadas para o seu negócio.'], ['Acompanhamento', 'Encontros, orientações e devolutivas.'], ['Evolução', 'Ajustes de rota e apoio até você colocar em prática.']],
+    a: ['Jornada Coletiva', 'Incluída no Clube EA', 'Participe da mentoria em grupo, com encontros, trocas, tarefas e devolutivas coletivas.', ['Acesso às trilhas e materiais', 'Encontros em grupo', 'Orientações e direcionamentos', 'Acompanhamento da jornada'], ['Acessar Jornada', '#diagnostico']],
+    b: ['Mentoria Personalizada', 'Contratação à parte', 'Acompanhamento individual e privado, com encontros semanais, plano de ação personalizado e orientação contínua.', ['Atendimento individual', 'Plano de ação personalizado', 'Acompanhamento da evolução', 'Ajustes e correções de rota'], ['Ver Profissionais', '#profissionais']],
+    imp: 'A mentoria orienta, planeja e acompanha a sua evolução, mas não executa as tarefas do seu negócio. A personalização, período e valores são definidos pelo profissional escolhido.' },
+  'ea-ta-on': { nome: 'E.A. Tá ON', selo: 'Desenvolvimento e Consultorias', icone: 'pessoas', sub: 'Orientações, análises e soluções práticas para fortalecer a sua jornada empreendedora.',
+    como: [['Foco', 'Desenvolver o seu negócio com orientações e soluções práticas.'], ['Atuação', 'Consultorias em grupo e atendimentos personalizados.'], ['Abordagem', 'Análise de problemas, orientação de caminhos e propostas de solução.'], ['Execução', 'A implantação das orientações é feita por você, no seu negócio.']],
+    a: ['Consultoria Coletiva', 'Valor social – R$ 35/mês', 'Participação em encontros coletivos com orientações, análises e soluções para desafios comuns.', ['Encontros em grupo', 'Orientações e soluções', 'Troca de experiências', 'Formação de turma (mín. 5 pessoas)', 'Fila de espera até a próxima turma'], ['Entrar na Fila', 'fila']],
+    b: ['Consultoria Personalizada', 'Contratação à parte', 'Atendimento individual, conforme a necessidade do seu negócio, com proposta e condições do profissional escolhido.', ['Análise do seu cenário', 'Orientações personalizadas', 'Plano e direcionamentos', 'Condições e valores sob consulta'], ['Ver Profissionais', '#profissionais']],
+    imp: 'A consultoria orienta, analisa e apresenta caminhos e soluções. O acompanhamento da execução e os ajustes só estarão incluídos se fizerem parte da proposta contratada.' },
+  'permission-to-dance': { nome: 'Permission To Dance', selo: 'Rede de Profissionais e Assessoria', icone: 'maleta', sub: 'Conecte-se a profissionais e serviços especializados para apoiar as necessidades do seu negócio.',
+    como: [['Conecte-se', 'Acesse a rede de profissionais do Empreende Army.'], ['Escolha o serviço', 'Encontre a assessoria ou serviço ideal para a sua necessidade.'], ['Negocie', 'Alinhe escopo, prazo, entregas e valores diretamente com o profissional.'], ['Contrate', 'Formalize o serviço e acompanhe a execução conforme o combinado.']],
+    tipos: ['Marketing e Redes Sociais', 'Identidade Visual e Design', 'Gestão e Organização', 'Planejamento e Estratégia', 'Finanças e Precificação', 'Vendas e Atendimento', 'Produção de Conteúdo', 'Outros serviços especializados'],
+    passos: [['Escolha um profissional', 'Veja o perfil, as especialidades e os serviços oferecidos.'], ['Solicite uma proposta', 'Tire dúvidas e alinhe suas necessidades.'], ['Defina as condições', 'Acorde prazos, entregas e valores diretamente com o profissional.'], ['Acompanhe o serviço', 'Monitore o andamento conforme o que foi combinado.']],
+    imp: 'O Permission To Dance é uma rede de serviços e assessorias. A contratação, os valores, prazos e entregas são definidos diretamente entre você e o profissional escolhido.' }
+};
+function telaPrograma(slug) {
+  const p = PROG_PAG[slug]; if (!p) { location.hash = 'programas'; return; }
+  const lista = l => '<ul style="list-style:none;padding:0;margin:8px 0">' + l.map(x => '<li style="padding:4px 0">✔ ' + esc(x) + '</li>').join('') + '</ul>';
+  const passo = (l, num) => l.map((x, i) => '<div class="item" style="align-items:flex-start"><span class="chip l" style="min-width:26px;text-align:center">' + (num ? i + 1 : '•') + '</span><div style="flex:1"><b>' + esc(x[0]) + '</b><small>' + esc(x[1]) + '</small></div></div>').join('');
+  const botao = b => b[1] === 'fila' ? '<button class="bt bt-l" onclick="abrirPedido(\'ea_ta_on\')">' + esc(b[0]) + ' ›</button>' : '<a class="bt ' + (b[1] === '#profissionais' ? 'bt-r' : 'bt-l') + '" href="' + b[1] + '">' + esc(b[0]) + ' ›</a>';
+  const col = (c, cor) => '<div class="card"' + (cor ? ' style="background:var(--pes)"' : '') + '><h3>' + esc(c[0]) + '</h3><span class="chip' + (cor ? '' : ' ok') + '">' + esc(c[1]) + '</span><p class="nota" style="font-size:14px;margin-top:8px">' + esc(c[2]) + '</p>' + lista(c[3]) + botao(c[4]) + '</div>';
+  const corpo = p.tipos
+    ? '<div class="card"><h3>Como funciona</h3>' + passo(p.como) + '</div><div class="card"><h3>Tipos de serviços</h3>' + lista(p.tipos) + '</div><div class="card" style="background:var(--pes)"><h3>Como contratar</h3>' + passo(p.passos, true) + '<a class="bt bt-r" href="#profissionais">Ver Profissionais ›</a></div>'
+    : '<div class="card"><h3>Como funciona</h3>' + passo(p.como) + '</div>' + col(p.a) + col(p.b, true);
+  $('tela').innerHTML = cab('Meu Clube EA › Pedidos e Programas › ' + esc(p.nome), esc(p.nome) + ' <span class="chip">' + esc(p.selo) + '</span>', esc(p.sub)) +
+    '<div class="grade">' + corpo + '</div><div id="formPed"></div>' +
+    '<div class="aviso" style="margin-top:14px;background:var(--lil);border-color:var(--borda);color:var(--texto)"><b>Importante:</b> ' + esc(p.imp) + '</div>';
+}
+
+/* ---------- Histórico e Registro do Atendimento ---------- */
+async function telaHistorico() {
+  const ver = S.sit.profissional && !S.sit.membro ? 'profissional_id' : 'solicitante_id';
+  const { data } = await E().from('solicitacoes').select('*').eq(ver, S.sit.pessoa).order('criado_em', { ascending: false });
+  S.hist = data || []; S.histN = await nomesDe(S.hist.map(s => ver === 'solicitante_id' ? s.profissional_id : s.solicitante_id)); S.histVer = ver;
+  $('tela').innerHTML = cab('Meu Clube EA › Solicitações › Histórico e Registro', 'Histórico e Registro do <b>Atendimento</b>', 'Aqui você acessa todos os atendimentos realizados, com registros, resultado, arquivos e conversas, de forma organizada e segura.') +
+    '<div class="card"><div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end">' +
+    '<div><label>Buscar atendimento</label><input id="hQ" placeholder="Digite o profissional, serviço ou palavra-chave…" oninput="pintarHist()"></div>' +
+    '<div><label>Período</label><select id="hP" onchange="pintarHist()"><option value="">Todos</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 3 meses</option><option value="365">Último ano</option></select></div>' +
+    '<div><label>Status</label><select id="hS" onchange="pintarHist()"><option value="">Todos</option>' + Object.keys(SIT_SOL).map(k => '<option value="' + k + '">' + SIT_SOL[k][0] + '</option>').join('') + '</select></div>' +
+    '<button class="bt bt-r" onclick="pintarHist()">Pesquisar</button></div></div>' +
+    '<div class="g2" style="margin-top:14px"><div class="card"><h3 id="hTit">Histórico de Atendimentos</h3><div id="hLista"></div></div>' +
+    '<div><div class="card"><h3>Registro do Atendimento</h3><p class="nota">Em cada registro você encontra:</p><ul style="list-style:none;padding:0">' + ['Resumo da solicitação', 'Conversas realizadas', 'Proposta e condições', 'Arquivos trocados', 'Resultado do atendimento'].map(x => '<li style="padding:3px 0">✔ ' + x + '</li>').join('') + '</ul></div>' +
+    '<div class="card" style="background:var(--pes);margin-top:12px"><h3>Importante</h3><p class="nota">O histórico fica salvo no seu perfil para consulta sempre que precisar, garantindo organização e segurança das suas parcerias.</p></div></div></div>';
+  pintarHist();
+}
+function pintarHist() {
+  const q = ($('hQ').value || '').toLowerCase(), dias = Number($('hP').value || 0), st = $('hS').value, lim = dias ? Date.now() - dias * 864e5 : 0;
+  const ls = S.hist.filter(s => { const nm = ((S.histN[S.histVer === 'solicitante_id' ? s.profissional_id : s.solicitante_id] || {}).nome || '');
+    return (!st || s.situacao === st) && (!lim || new Date(s.criado_em).getTime() >= lim) && (!q || (s.titulo + ' ' + (s.descricao || '') + ' ' + nm + ' ' + (s.codigo || '')).toLowerCase().indexOf(q) >= 0); });
+  $('hTit').textContent = 'Histórico de Atendimentos (' + ls.length + ')';
+  $('hLista').innerHTML = ls.length ? '<table class="tb"><tr><th>#</th><th>Solicitação / Serviço</th><th>Profissional</th><th>Data</th><th>Status</th><th>Ações</th></tr>' + ls.map(s => '<tr><td class="nota">' + esc(s.codigo || '') + '</td><td><b>' + esc(s.titulo) + '</b></td><td>' +
+    esc((S.histN[S.histVer === 'solicitante_id' ? s.profissional_id : s.solicitante_id] || {}).nome || '') + '</td><td>' + dataBR(s.criado_em) + '</td><td>' + chipSol(s.situacao) + '</td><td><a class="bt bt-c bt-s" href="#sol/' + s.id + '">Ver registro</a></td></tr>').join('') + '</table>' : '<p class="nota">Nenhum atendimento encontrado com esses filtros.</p>';
+}
+
+/* ---------- Administração do EA (página de entrada da gestão) ---------- */
+function gAdmin() {
+  const m = [['Painel EA', 'grafico', 'Visão geral do Clube, indicadores, atividades e resultados.', 'Acessar painel', 'g-painel', true],
+    ['Membros', 'pessoas', 'Gestão de cadastros, perfis, status e acessos.', 'Gerenciar membros', 'g-membros', S.sit.gestao_clube > 0],
+    ['Pagamentos', 'moedas', 'Controle de assinaturas, planos, recebimentos e confirmações.', 'Ver pagamentos', 'g-membros', S.sit.gestao_clube > 0],
+    ['Pedidos', 'sino', 'Acompanhamento de pedidos de serviços, programas e demandas.', 'Gerenciar pedidos', 'g-pedidos', S.sit.gestao_clube > 0],
+    ['Diagnósticos', 'alvo', 'Gestão dos diagnósticos, respostas, resultados e direcionamentos.', 'Ver diagnósticos', 'g-diag', S.sit.gestao_diagnosticos > 0],
+    ['Moderação', 'rede', 'Controle da comunidade, conversas, regras e ocorrências.', 'Acessar moderação', 'g-grupos', S.sit.gestao_conteudos > 0 || S.sit.gestao_clube > 0]].filter(x => x[5]);
+  $('tela').innerHTML = cab('Meu Clube EA › Administração', 'Administração do <b>EA</b>', 'Acesse os módulos de administração para acompanhar membros, pagamentos, pedidos, diagnósticos e moderação.') +
+    '<div class="grade">' + m.map(x => '<div class="card">' + ic(x[1], 'l') + '<h3 style="margin-top:8px">' + x[0] + '</h3><p class="nota" style="font-size:14px">' + x[2] + '</p><a class="bt bt-c" href="#' + x[4] + '">' + x[3] + ' ›</a></div>').join('') + '</div>';
+}
 async function telaSolicitacoes() {
   const ver = S.sit.profissional && !S.sit.membro ? 'profissional_id' : 'solicitante_id';
   const { data } = await E().from('solicitacoes').select('*').eq(ver, S.sit.pessoa).order('criado_em', { ascending: false });
   const ls = data || [], ns = await nomesDe(ls.map(s => ver === 'solicitante_id' ? s.profissional_id : s.solicitante_id));
   const podeSol = S.sit.membro && S.sit.diagnostico === 'liberado';
   $('tela').innerHTML = cab('Meu Clube EA › Solicitações', 'Solicitações aos <b>Profissionais</b>', 'Peça serviços, orientações ou apoio especializado aos profissionais parceiros do Clube EA e acompanhe o andamento aqui.',
-    podeSol ? '<a class="bt bt-r" href="#nova-sol">➤ Nova solicitação</a>' : '') +
+    (podeSol ? '<a class="bt bt-r" href="#nova-sol">➤ Nova solicitação</a> ' : '') + '<a class="bt bt-c" href="#historico">Histórico e registro</a>') +
     (podeSol ? '' : '<div class="aviso" style="margin-bottom:12px">As solicitações aos profissionais ficam disponíveis depois que a sua jornada personalizada é liberada pela Gestão Geral.</div>') +
     '<div class="g2"><div class="card"><h3>Minhas solicitações</h3>' + (ls.length ? '<table class="tb"><tr><th>#</th><th>Solicitação</th><th>Profissional</th><th>Data</th><th>Situação</th><th></th></tr>' + ls.map(s => '<tr><td class="nota">' + esc(s.codigo) + '</td><td><b>' + esc(s.titulo) + '</b></td><td>' +
       esc((ns[ver === 'solicitante_id' ? s.profissional_id : s.solicitante_id] || {}).nome || '') + '</td><td>' + dataBR(s.criado_em) + '</td><td>' + chipSol(s.situacao) + '</td><td><a class="bt bt-c bt-s" href="#sol/' + s.id + '">Ver detalhes</a></td></tr>').join('') + '</table>' : '<p class="nota">Nenhuma solicitação ainda.</p>') + '</div>' +
