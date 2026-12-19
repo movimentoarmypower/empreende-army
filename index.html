@@ -350,7 +350,8 @@ const equipe = () => S.sit && (S.sit.gestao_clube > 0 || S.sit.gestao_conteudos 
 function desenharMenu() {
   const it = (h, n, t) => '<a href="#' + h + '" data-h="' + h + '">' + (ICONES[n] || '') + t + '</a>';
   let m = it('tela-inicial', 'casa', 'Tela inicial');
-  if (S.sit.membro) m += it('clube', 'casa', 'Meu Clube EA') + it('trilhas', 'livro', 'Trilhas e Materiais') + it('diagnostico', 'alvo', 'Diagnóstico e Jornada') + it('programas', 'pessoas', 'Programas') +
+  if (!S.sit.membro && equipe()) m += '<h4>Área da Empreendedora</h4><p class="nota" style="padding:0 14px;font-size:12px;color:#e9dcf7">Você está vendo a área da membra como equipe.</p>';
+  if (S.sit.membro || equipe()) m += it('clube', 'casa', 'Meu Clube EA') + it('trilhas', 'livro', 'Trilhas e Materiais') + it('diagnostico', 'alvo', 'Diagnóstico e Jornada') + it('programas', 'pessoas', 'Programas') +
     it('profissionais', 'pessoa', 'Profissionais') + it('solicitacoes', 'documento', 'Solicitações') + it('historico', 'documento', 'Histórico de atendimentos') + it('exchange', 'troca', 'Exchange') + it('comunidade', 'rede', 'Comunidade');
   else if (!equipe() && !S.sit.profissional) m += it('renovar', 'casa', 'Minha assinatura');
   if (S.sit.profissional) m += '<h4>Área do Profissional</h4>' + it('p-perfil', 'pessoa', 'Meu perfil profissional') + it('p-servicos', 'estrela', 'Meus serviços') + it('p-sol', 'documento', 'Solicitações recebidas') + (S.sit.membro ? '' : it('comunidade', 'rede', 'Comunidade'));
@@ -386,7 +387,7 @@ async function rota() {
   const participa = ['profissionais', 'prof', 'solicitacoes', 'sol', 'historico', 'comunidade', 'grupo', 'conv'];
   if (participa.indexOf(nome) >= 0 && !(S.sit.membro || S.sit.profissional || equipe())) return telaRenovar();
   if (['p-perfil', 'p-servicos', 'p-sol'].indexOf(nome) >= 0 && !S.sit.profissional) return telaRenovar();
-  if (membroSo.indexOf(nome) >= 0 && !S.sit.membro) return telaRenovar();
+  if (membroSo.indexOf(nome) >= 0 && !S.sit.membro && !equipe()) return telaRenovar();
   $('tela').innerHTML = '<p class="nota">Carregando…</p>';
   try { await (T[nome] || telaClube)(arg); } catch (e) { $('tela').innerHTML = erroTela(e); }
 }
