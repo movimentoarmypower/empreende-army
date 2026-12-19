@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<!-- Cópia fiel da página do Apps Script "MAP | Lista VIP – Eventos MAP (Site)" (Parceiros.gs + ParceirosPagina.html), hospedada no GitHub. O envio vai para o mesmo Apps Script (doPost). -->
+<html lang="pt-BR">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<title>Seja parceiro | Empreende Army – MAP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{--noite:#0E0424;--violeta:#7B2FF7;--rosa:#E0249A;--lilas:#D9C8FF;--dourado:#F6C453;--vidro:rgba(22,10,58,.9)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  body{min-height:100vh;font-family:'Montserrat',system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(circle at 85% 10%,rgba(224,36,154,.35),transparent 40%),radial-gradient(circle at 10% 90%,rgba(123,47,247,.4),transparent 45%),var(--noite);
+    padding:clamp(18px,4vw,48px) 16px}
+  .caixa{max-width:760px;margin:0 auto}
+  .marca{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:var(--lilas);margin-bottom:14px}
+  .marca:after{content:"";width:64px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--rosa),var(--violeta),var(--dourado))}
+  h1{font-size:clamp(26px,4.4vw,42px);font-weight:900;line-height:1.08;margin-bottom:12px}
+  h1 span{background:linear-gradient(90deg,var(--rosa),#B98CFF);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .intro{font-size:15px;line-height:1.65;color:rgba(255,255,255,.85);margin-bottom:18px}
+  .passos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:24px}
+  .passo{background:rgba(255,255,255,.05);border:1px solid rgba(217,200,255,.15);border-radius:16px;padding:14px}
+  .passo b{display:block;font-size:12px;color:var(--dourado);letter-spacing:.06em;margin-bottom:6px}
+  .passo p{font-size:13px;line-height:1.5;color:rgba(255,255,255,.85)}
+  form{background:var(--vidro);border:1px solid rgba(217,200,255,.18);border-radius:22px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+  .grade{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .campo{display:flex;flex-direction:column;gap:6px}
+  .inteiro{grid-column:1/-1}
+  label{font-size:12px;font-weight:700;color:var(--lilas)}
+  .dica{font-size:11px;color:rgba(255,255,255,.6);line-height:1.45}
+  input,select,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(217,200,255,.22);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:14px;outline:none}
+  textarea{min-height:96px;resize:vertical}
+  input:focus,select:focus,textarea:focus{border-color:var(--rosa);background:rgba(255,255,255,.1)}
+  select option{color:#1A0840}
+  .tabela{grid-column:1/-1;border:1px dashed rgba(246,196,83,.55);border-radius:16px;padding:16px;background:rgba(246,196,83,.06)}
+  .tabela h3{font-size:14px;font-weight:800;color:var(--dourado);margin-bottom:6px}
+  .tabela p{font-size:12.5px;line-height:1.55;color:rgba(255,255,255,.85);margin-bottom:12px}
+  .arquivo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+  .arquivo label.botao{cursor:pointer;padding:10px 16px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:13px}
+  .arquivo input{display:none}
+  #nomeArquivo{font-size:12px;color:rgba(255,255,255,.75)}
+  .aceite{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.82)}
+  .aceite input{width:18px;height:18px;flex:0 0 18px;margin-top:2px;accent-color:var(--rosa)}
+  .erro{grid-column:1/-1;display:none;font-size:13px;font-weight:600;color:#FFB4D9;background:rgba(224,36,154,.12);border-radius:10px;padding:10px 12px}
+  .btn{grid-column:1/-1;border:0;cursor:pointer;color:#fff;font:inherit;font-weight:800;font-size:15px;padding:16px 28px;border-radius:999px;
+    background:linear-gradient(90deg,var(--rosa),var(--violeta));box-shadow:0 10px 30px rgba(224,36,154,.35)}
+  .btn[disabled]{opacity:.6;cursor:wait}
+  .sucesso{display:none;text-align:center;background:var(--vidro);border:1px solid rgba(217,200,255,.18);border-radius:22px;padding:34px 22px}
+  .sucesso .icone{width:68px;height:68px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,var(--rosa),var(--violeta));font-size:30px;box-shadow:0 0 30px rgba(224,36,154,.5)}
+  .sucesso h2{font-size:24px;font-weight:900;margin-bottom:10px}
+  .sucesso p{font-size:14.5px;line-height:1.6;color:rgba(255,255,255,.85);max-width:520px;margin:0 auto 8px}
+  .rodape{font-size:11.5px;color:rgba(255,255,255,.55);text-align:center;margin-top:18px;line-height:1.5}
+  @media (max-width:640px){.grade,.passos{grid-template-columns:1fr} form{padding:18px}}
+</style>
+</head>
+<body>
+<div class="caixa">
+  <div class="marca">Empreende Army · Permission To Dance</div>
+  <h1>Seja parceiro do <span>Clube de Empreendedores</span></h1>
+  <p class="intro">Coloque o seu trabalho na frente de empreendedores que precisam exatamente do que você faz. Como parceiro do Permission To Dance, você atende membros do Clube de Empreendedores do MAP com valores populares e ganha visibilidade em toda a comunidade.</p>
+
+  <div class="passos">
+    <div class="passo"><b>1. CADASTRO</b><p>Conte o que você faz e quais serviços quer oferecer.</p></div>
+    <div class="passo"><b>2. SUA TABELA</b><p>Envie a sua tabela de preços atual. Ela é obrigatória para a análise.</p></div>
+    <div class="passo"><b>3. CREDENCIAMENTO</b><p>Após a análise, você recebe o retorno e passa a fazer parte da rede de parceiros.</p></div>
+  </div>
+
+  <form id="form" novalidate>
+    <div class="grade">
+      <div class="campo"><label for="nome">Nome completo *</label><input id="nome" autocomplete="name"></div>
+      <div class="campo"><label for="empresa">Nome profissional ou empresa</label><input id="empresa" autocomplete="organization"></div>
+      <div class="campo"><label for="email">E-mail *</label><input id="email" type="email" autocomplete="email"></div>
+      <div class="campo"><label for="whatsapp">WhatsApp *</label><input id="whatsapp" type="tel" placeholder="(00) 00000-0000" autocomplete="tel"></div>
+      <div class="campo"><label for="cidade">Cidade *</label><input id="cidade" autocomplete="address-level2"></div>
+      <div class="campo"><label for="estado">Estado *</label><select id="estado"></select></div>
+      <div class="campo inteiro"><label for="area">Área de atuação *</label><select id="area"></select></div>
+      <div class="campo inteiro"><label for="servicos">Serviços que você quer oferecer aos membros do Clube *</label>
+        <textarea id="servicos" placeholder="Ex.: criação de logotipo, pack de artes para redes sociais, consultoria financeira de 1 hora..."></textarea></div>
+      <div class="campo inteiro"><label for="valores">Valores: tabela atual x valor popular para o Clube</label>
+        <textarea id="valores" placeholder="Ex.: Logotipo – tabela R$600 / Clube R$250"></textarea>
+        <span class="dica">Os valores oferecidos aos membros do Clube devem ficar bem abaixo da sua tabela atual.</span></div>
+      <div class="campo inteiro"><label for="portfolio">Portfólio, Instagram ou site</label><input id="portfolio" placeholder="https://"></div>
+
+      <div class="tabela">
+        <h3>Sua tabela de preços atual (obrigatória)</h3>
+        <p>Envie o arquivo (PDF ou imagem, até 8 MB) ou cole o link da sua tabela. Sem a tabela, o cadastro fica pendente e não segue para o credenciamento.</p>
+        <div class="arquivo"><label class="botao" for="arquivo">Escolher arquivo</label><input id="arquivo" type="file" accept=".pdf,image/*"><span id="nomeArquivo">Nenhum arquivo escolhido</span></div>
+        <input id="linkTabela" placeholder="ou cole aqui o link da tabela (Drive, Canva, site...)">
+      </div>
+
+      <label class="aceite"><input type="checkbox" id="declaracao"><span>Declaro que os valores que vou oferecer aos membros do Clube de Empreendedores são inferiores aos da minha tabela atual.</span></label>
+      <label class="aceite"><input type="checkbox" id="consentimento"><span>Autorizo o Movimento Army Power a entrar em contato comigo por WhatsApp e e-mail sobre o credenciamento. Meus dados serão usados apenas para esse fim, conforme a LGPD.</span></label>
+      <div class="erro" id="erro"></div>
+      <button class="btn" id="enviar" type="submit">Enviar meu cadastro</button>
+    </div>
+  </form>
+
+  <div class="sucesso" id="sucesso">
+    <div class="icone">💜</div>
+    <h2 id="sucessoTitulo"></h2>
+    <p id="sucessoTexto"></p>
+  </div>
+  <p class="rodape">Movimento Army Power · Empreende Army · www.movimentoarmypower.org</p>
+</div>
+
+<script>
+  var DADOS = {"areas":["Design e identidade visual","Social media e conteúdo","Fotografia e vídeo","Marketing e vendas","Contabilidade e finanças","Jurídico","Administração e RH","Tecnologia e sites","Consultoria e mentoria","Outra área"]};
+  var UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO','Fora do Brasil'];
+  var $ = function(id){ return document.getElementById(id); };
+  $('estado').innerHTML = '<option value="">Selecione</option>' + UFS.map(function(u){ return '<option>' + u + '</option>'; }).join('');
+  $('area').innerHTML = '<option value="">Selecione</option>' + DADOS.areas.map(function(a){ return '<option>' + a + '</option>'; }).join('');
+  $('whatsapp').addEventListener('input', function(){
+    var d = this.value.replace(/\D/g,'').slice(0,11);
+    this.value = d.length > 10 ? '(' + d.slice(0,2) + ') ' + d.slice(2,7) + '-' + d.slice(7)
+               : d.length > 6 ? '(' + d.slice(0,2) + ') ' + d.slice(2,6) + '-' + d.slice(6)
+               : d.length > 2 ? '(' + d.slice(0,2) + ') ' + d.slice(2) : d;
+  });
+  $('arquivo').addEventListener('change', function(){
+    $('nomeArquivo').textContent = this.files[0] ? this.files[0].name : 'Nenhum arquivo escolhido';
+  });
+
+  function erro(msg){ $('erro').textContent = msg; $('erro').style.display = msg ? 'block' : 'none'; }
+  function lerArquivo(cb){
+    var f = $('arquivo').files[0];
+    if (!f) return cb(null);
+    if (f.size > 8 * 1024 * 1024) { erro('O arquivo passa de 8 MB. Envie um arquivo menor ou cole um link.'); return; }
+    var r = new FileReader();
+    r.onload = function(){ cb({ nome: f.name, dados: r.result }); };
+    r.onerror = function(){ erro('Não foi possível ler o arquivo. Tente outro arquivo ou cole um link.'); };
+    r.readAsDataURL(f);
+  }
+
+  $('form').addEventListener('submit', function(e){
+    e.preventDefault(); erro('');
+    var d = {
+      nome: $('nome').value, empresa: $('empresa').value, email: $('email').value, whatsapp: $('whatsapp').value,
+      cidade: $('cidade').value, estado: $('estado').value, area: $('area').value, servicos: $('servicos').value,
+      valores: $('valores').value, portfolio: $('portfolio').value, linkTabela: $('linkTabela').value,
+      declaracao: $('declaracao').checked, consentimento: $('consentimento').checked
+    };
+    if (!d.nome || !d.email || !d.whatsapp || !d.cidade || !d.estado || !d.area || !d.servicos) return erro('Preencha todos os campos com *.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return erro('Confira o seu e-mail.');
+    if (!d.declaracao) return erro('Confirme a declaração sobre os valores para o Clube.');
+    if (!d.consentimento) return erro('Autorize o contato para concluir o cadastro.');
+    var semTabela = !$('arquivo').files[0] && !d.linkTabela.trim();
+    if (semTabela && !confirm('Você não enviou a sua tabela de preços. O cadastro ficará pendente até o envio. Deseja enviar assim mesmo?')) return;
+    $('enviar').disabled = true; $('enviar').textContent = 'Enviando...';
+    lerArquivo(function(arq){
+      d.arquivo = arq;
+      fetch('https://script.google.com/macros/s/AKfycbwcC-_hUxqmyZktmno-JPm8qFZa1QbHu90VEXMPR3jvtpI_-oIV9R-x_iputaxnHFWBQQ/exec', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ acao: 'salvarParceiro', dados: d }) })
+        .then(function(resp){ return resp.json(); })
+        .then(function(r){
+          if (!r || !r.ok) throw new Error((r && r.erro) || 'Não foi possível enviar agora. Tente novamente.');
+          $('form').style.display = 'none'; $('sucesso').style.display = 'block';
+          $('sucessoTitulo').textContent = 'Cadastro recebido, ' + r.nome + '!';
+          $('sucessoTexto').textContent = r.pendente
+            ? 'Seu cadastro (' + r.id + ') ficou pendente porque a tabela de preços não foi enviada. Para seguir para o credenciamento, faça um novo envio com a sua tabela.'
+            : 'Seu cadastro (' + r.id + ') está em análise. Em breve a equipe do Empreende Army entra em contato com o retorno do credenciamento.';
+          window.scrollTo(0, 0);
+        })
+        .catch(function(err){
+          $('enviar').disabled = false; $('enviar').textContent = 'Enviar meu cadastro';
+          erro((err && err.message && !/JSON|fetch|Failed|NetworkError/i.test(err.message)) ? err.message.replace(/^Error:\s*/,'') : 'Não foi possível enviar agora. Tente novamente.');
+        });
+    });
+  });
+</script>
+</body>
+</html>
