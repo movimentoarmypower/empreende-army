@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- Cópia fiel da página do Apps Script "MAP | Lista VIP – Eventos MAP (Site)" (CartoesEA.gs + BotaoEA.html), hospedada no GitHub. Uso: botao.html?botao=map-store -->
+<html lang="pt-BR">
+<head>
+<base target="_blank">
+<meta charset="utf-8">
+<title>Empreende Army – MAP</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#0E0424;font-family:'Montserrat',system-ui,sans-serif}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px 12px}
+  .btn{display:inline-flex;align-items:center;gap:12px;text-decoration:none;font-size:clamp(14px,2.2vw,18px);font-weight:800;color:#3A1206;
+    padding:16px 34px;border-radius:14px;background:linear-gradient(180deg,#FFCF5A,#FF9A2E);
+    box-shadow:0 8px 26px rgba(255,140,40,.40);transition:transform .2s,filter .2s;text-align:center}
+  .btn:hover{transform:translateY(-2px);filter:brightness(1.06)}
+  .btn svg{width:20px;height:20px;flex:0 0 20px}
+  @media (max-height:80px){ body{padding:4px 8px} .btn{padding:10px 20px;font-size:13px;border-radius:10px;gap:8px} .btn svg{width:16px;height:16px;flex-basis:16px} .nota{display:none} }
+  .nota{font-size:clamp(11px,1.6vw,13px);font-weight:600;color:#BFAEE6;text-align:center;max-width:620px;line-height:1.4}
+</style>
+</head>
+<body>
+  <a class="btn" id="botao" rel="noopener"></a>
+  <p class="nota" id="nota" hidden></p>
+<script>
+  var BOTOES = {
+ "map-store": {
+  "texto": "Quero minha loja na MAP Store",
+  "link": "https://www.movimentoarmypower.org/map-store"
+ },
+ "parceiro": {
+  "texto": "Quero ser parceiro",
+  "link": "https://script.google.com/macros/s/AKfycbwcC-_hUxqmyZktmno-JPm8qFZa1QbHu90VEXMPR3jvtpI_-oIV9R-x_iputaxnHFWBQQ/exec?pagina=parceiros"
+ },
+ "dykm": {
+  "texto": "Quero fazer parte",
+  "link": "https://docs.google.com/forms/d/16DKD5E8X2Lv1viwvpGVi9t2vrC3YWUjPHNCorwZ6XqE/viewform"
+ }
+};
+  var c = BOTOES[new URLSearchParams(location.search).get('botao') || ''];
+  if (!c) { document.body.innerHTML = '<p style="padding:20px;font-family:sans-serif;color:#fff">Botão não encontrado.</p>'; throw new Error('botao'); }
+  document.title = c.texto + ' | Empreende Army – MAP';
+  var b = document.getElementById('botao');
+  b.href = c.link;
+  b.innerHTML = '<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  b.firstChild.textContent = c.texto;
+  if (c.nota){ var n = document.getElementById('nota'); n.textContent = c.nota; n.hidden = false; }
+</script>
+</body>
+</html>
