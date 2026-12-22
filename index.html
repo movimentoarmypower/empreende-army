@@ -1726,5 +1726,260 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && EDT.alvo) 
   document.head.appendChild(c);
 })();
 </script>
+<script>
+const MG_CFG = { portal: 'Empreende Army', esquemas: ['empreende', 'nucleo'] };
+/* ===== Modo Gestão (pedido da Mary, 22/12/2026) =====
+ * Gestão Geral: edita, inclui e exclui qualquer registro do portal; Lixeira (restaurar ou levar ao arquivo histórico);
+ * histórico de cada edição; pedidos de nova função. Quem publicou: exclui o que é seu em até 15 dias.
+ * Nada é apagado de vez. Banco: migração Núcleo 012 (funções nucleo.mg_*).
+ * Precisa no portal: sb, $, esc, ic, banner, abas, msg, ir. Configuração: MG_CFG.
+ */
+const mgI = n => (MG_CFG.ic || ic)(n);
+const MG = { tab: '', busca: '', ini: 0, lista: null, tabs: null, meu: null, sit: 'Na lixeira', ed: null };
+const mgRpc = async (fn, args) => { const { data, error } = await sb.schema('nucleo').rpc(fn, args || {}); if (error) throw new Error(error.message); return data; };
+async function mgMeu(forcar) { if (!MG.meu || forcar) { try { MG.meu = await mgRpc('mg_meu'); } catch (e) { MG.meu = { gestao: false, prazo: 15 }; } } return MG.meu; }
+const mgData = s => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+const mgTxt = v => v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+const mgCurto = (v, n) => { const t = mgTxt(v); return t.length > (n || 60) ? t.slice(0, n || 60) + '…' : t; };
+
+async function telaModo(aba) {
+  const m = await mgMeu(true), g = !!m.gestao;
+  const L = (g ? [['dados', 'editar', 'Editar dados']] : []).concat([['minhas', 'lista', 'Minhas publicações'], ['lixeira', 'lixo', 'Lixeira']]).concat(g ? [['pedidos', 'lampada', 'Pedidos de nova função']] : []);
+  if (!L.some(x => x[0] === aba)) aba = L[0][0];
+  const B = MG_CFG.banner || banner, A = MG_CFG.abas || abas;
+  $(MG_CFG.alvo || 'tela').innerHTML = B('engrenagem', 'Modo <span class="ouro">Gestão</span>',
+    g ? 'Edite, inclua ou exclua qualquer registro do portal. Nada é apagado de vez: o que sai vai para a Lixeira, de onde pode ser restaurado ou levado ao arquivo histórico. Cada edição fica registrada no histórico.'
+      : 'Publicou algo por engano (aula, vídeo, material, aviso)? Aqui você exclui o que publicou em até ' + (m.prazo || 15) + ' dias. O que sai vai para a Lixeira da Gestão Geral.') +
+    A('modo', L, aba) + '<div id="mgMsg" class="msg"></div><div id="mgC"><p class="vazio">Carregando…</p></div>';
+  try { await ({ dados: mgDados, minhas: mgMinhas, lixeira: mgLixeira, pedidos: mgPedidos })[aba](); }
+  catch (e) { $('mgC').innerHTML = ''; msg('mgMsg', e.message, 'erro'); }
+}
+
+/* ----- Editar dados (Gestão Geral) ----- */
+async function mgDados() {
+  if (!MG.tabs) MG.tabs = await mgRpc('mg_tabelas_lista', { p_esquemas: MG_CFG.esquemas });
+  const conf = MG.tabs.filter(t => t.configurada), outras = MG.tabs.filter(t => !t.configurada);
+  const op = t => '<option value="' + esc(t.esquema + '.' + t.tabela) + '"' + (MG.tab === t.esquema + '.' + t.tabela ? ' selected' : '') + '>' + esc(t.rotulo) + (t.configurada ? '' : ' (' + esc(t.esquema + '.' + t.tabela) + ')') + '</option>';
+  $('mgC').innerHTML = '<div class="card"><div class="fl" style="gap:10px;align-items:flex-end;flex-wrap:wrap">' +
+    '<label style="flex:2 1 260px">O que você quer editar<select id="mgTab" onchange="MG.tab=this.value;MG.ini=0;MG.busca=\'\';mgCarregar()"><option value="">Escolha…</option>' +
+    '<optgroup label="Mais usados">' + conf.map(op).join('') + '</optgroup><optgroup label="Todas as tabelas do portal">' + outras.map(op).join('') + '</optgroup></select></label>' +
+    '<label style="flex:1 1 200px">Procurar<input id="mgBusca" value="' + esc(MG.busca) + '" placeholder="nome, e-mail, título, código…" onkeydown="if(event.key===\'Enter\'){MG.busca=this.value;MG.ini=0;mgCarregar()}"></label>' +
+    '<button class="bt bt-s" onclick="MG.busca=$(\'mgBusca\').value;MG.ini=0;mgCarregar()">' + mgI('lupa') + ' Procurar</button></div>' +
+    '<p class="suave" style="margin-top:8px">Escolha a área (por exemplo, "Fichas das pessoas" para a ficha do aluno, "Matrículas e inscrições" para a matrícula, "Vínculos e funções" para professor), procure e clique em Editar. Para incluir um registro novo, use "Incluir novo".</p></div>' +
+    '<div id="mgEd"></div><div id="mgLista"></div>';
+  if (MG.tab) mgCarregar();
+}
+const mgT = () => (MG.tabs || []).find(t => t.esquema + '.' + t.tabela === MG.tab);
+const mgChave = (t, l) => { const o = {}; (t.pk || []).forEach(k => o[k] = l[k]); return o; };
+function mgColsVer(t) {
+  const pref = ['codigo_map', 'nome', 'titulo', 'funcao', 'situacao', 'email', 'valor', 'tipo', 'turma_id', 'pessoa_id', 'unidade_id', 'criado_em'];
+  const nomes = t.colunas.map(c => c.nome);
+  const l = pref.filter(p => nomes.indexOf(p) >= 0);
+  nomes.forEach(n => { if (l.length < 6 && l.indexOf(n) < 0 && (t.pk || []).indexOf(n) < 0) l.push(n); });
+  return l.slice(0, 6);
+}
+async function mgCarregar() {
+  const t = mgT(); if (!t) return; $('mgEd').innerHTML = '';
+  $('mgLista').innerHTML = '<p class="vazio">Carregando…</p>';
+  try {
+    const r = await mgRpc('mg_listar', { p_esq: t.esquema, p_tab: t.tabela, p_busca: MG.busca, p_limite: 50, p_inicio: MG.ini });
+    MG.lista = r.linhas || []; const cv = mgColsVer(t);
+    $('mgLista').innerHTML = '<div class="card"><div class="fl" style="justify-content:space-between;align-items:center;margin-bottom:8px"><b>' + esc(t.rotulo) + ' · ' + r.total + ' registro(s)</b>' +
+      '<button class="bt bt-s" onclick="mgForm(-1)">' + mgI('mais') + ' Incluir novo</button></div>' +
+      (MG.lista.length ? '<div style="overflow-x:auto"><table class="tb"><thead><tr>' + cv.map(c => '<th>' + esc(c) + '</th>').join('') + '<th></th></tr></thead><tbody>' +
+        MG.lista.map((l, i) => '<tr>' + cv.map(c => '<td>' + esc(mgCurto(l[c], 50)) + '</td>').join('') +
+          '<td style="white-space:nowrap"><button class="bt bt-s" onclick="mgForm(' + i + ')">' + mgI('editar') + ' Editar</button> <button class="bt bt-s bt-c" onclick="mgExcluirForm(' + i + ')">' + mgI('lixo') + ' Excluir</button> <button class="bt bt-s bt-c" onclick="mgHist(' + i + ')">Histórico</button></td></tr>').join('') +
+        '</tbody></table></div>' : '<p class="vazio">Nada encontrado.</p>') +
+      '<div class="fl" style="gap:8px;margin-top:10px">' + (MG.ini > 0 ? '<button class="bt bt-s bt-c" onclick="MG.ini-=50;mgCarregar()">‹ Anteriores</button>' : '') +
+      (MG.ini + 50 < r.total ? '<button class="bt bt-s bt-c" onclick="MG.ini+=50;mgCarregar()">Próximos ›</button>' : '') + '</div></div>';
+  } catch (e) { $('mgLista').innerHTML = ''; msg('mgMsg', e.message, 'erro'); }
+}
+const MG_FIXOS = ['criado_em', 'atualizado_em', 'criado_por'];
+function mgCampo(c, v, novo) {
+  const id = 'mgf_' + c.nome, tipo = c.tipo, val = v == null ? '' : v;
+  if (c.gerada) return '';
+  if (tipo === 'boolean') return '<label>' + esc(c.nome) + '<select id="' + id + '"><option value=""' + (val === '' ? ' selected' : '') + '>(vazio)</option><option value="true"' + (val === true ? ' selected' : '') + '>Sim</option><option value="false"' + (val === false ? ' selected' : '') + '>Não</option></select></label>';
+  if (/json|\[\]/.test(tipo)) return '<label>' + esc(c.nome) + ' <small class="suave">(' + esc(tipo) + ')</small><textarea id="' + id + '" rows="4" style="font-family:monospace;font-size:13px">' + esc(val === '' ? '' : JSON.stringify(val, null, 1)) + '</textarea></label>';
+  const longo = typeof val === 'string' && (val.length > 80 || val.indexOf('\n') >= 0);
+  return '<label>' + esc(c.nome) + ' <small class="suave">(' + esc(tipo) + ')</small>' + (longo ? '<textarea id="' + id + '" rows="4">' + esc(val) + '</textarea>' : '<input id="' + id + '" value="' + esc(val) + '">') + '</label>';
+}
+function mgForm(i) {
+  const t = mgT(), l = i >= 0 ? MG.lista[i] : {}, novo = i < 0; MG.ed = i;
+  const cols = t.colunas.filter(c => !c.gerada && MG_FIXOS.indexOf(c.nome) < 0 && (novo || (t.pk || []).indexOf(c.nome) < 0));
+  $('mgEd').innerHTML = '<div class="card" style="background:#faf7fc"><h3>' + (novo ? 'Incluir em ' : 'Editar · ') + esc(t.rotulo) + '</h3>' +
+    (novo ? '<p class="suave">Deixe em branco o que não souber: campos como "id" e datas são preenchidos pelo sistema.</p>' : '<p class="suave">' + (t.pk || []).map(k => esc(k) + ': ' + esc(mgTxt(l[k]))).join(' · ') + '</p>') +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">' + cols.map(c => mgCampo(c, l[c.nome], novo)).join('') + '</div>' +
+    '<div class="fl" style="gap:8px;margin-top:12px"><button class="bt" id="mgSalvar" onclick="mgSalvar()">' + (novo ? 'Incluir' : 'Salvar alterações') + '</button><button class="bt bt-c" onclick="$(\'mgEd\').innerHTML=\'\'">Cancelar</button></div><div id="mgMsgEd" class="msg"></div></div>';
+  $('mgEd').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function mgLer(c) {
+  const el = $('mgf_' + c.nome); if (!el) return undefined;
+  const s = el.value;
+  if (c.tipo === 'boolean') return s === '' ? null : s === 'true';
+  if (/json|\[\]/.test(c.tipo)) { if (!s.trim()) return null; return JSON.parse(s); }
+  return s === '' ? null : s;
+}
+async function mgSalvar() {
+  const t = mgT(), novo = MG.ed < 0, l = novo ? {} : MG.lista[MG.ed], campos = {};
+  try {
+    t.colunas.forEach(c => { const v = mgLer(c); if (v === undefined) return; if (novo ? v != null : mgTxt(v) !== mgTxt(l[c.nome] == null ? null : l[c.nome])) campos[c.nome] = v; });
+  } catch (e) { return msg('mgMsgEd', 'Confira os campos em formato de lista (JSON): ' + e.message, 'erro'); }
+  if (!Object.keys(campos).length) return msg('mgMsgEd', 'Nada foi alterado.', 'erro');
+  $('mgSalvar').disabled = true; msg('mgMsgEd', 'Salvando…', 'ok');
+  try {
+    if (novo) await mgRpc('mg_incluir', { p_esq: t.esquema, p_tab: t.tabela, p_campos: campos });
+    else await mgRpc('mg_salvar', { p_esq: t.esquema, p_tab: t.tabela, p_chave: mgChave(t, l), p_campos: campos });
+    $('mgEd').innerHTML = ''; msg('mgMsg', novo ? 'Registro incluído.' : 'Alterações salvas. Ficam no histórico do registro.', 'ok'); mgCarregar();
+  } catch (e) { $('mgSalvar').disabled = false; msg('mgMsgEd', e.message, 'erro'); }
+}
+function mgExcluirForm(i) {
+  const t = mgT(), l = MG.lista[i];
+  $('mgEd').innerHTML = '<div class="card" style="border:2px solid #e7a3a0"><h3>' + mgI('lixo') + ' Excluir de ' + esc(t.rotulo) + '</h3><p>' + esc(mgCurto(l.titulo || l.nome || l.texto || JSON.stringify(mgChave(t, l)), 160)) + '</p>' +
+    '<p class="suave">O registro vai para a Lixeira, com o que estiver ligado a ele. Você pode restaurar depois.</p><label>Motivo (opcional)<input id="mgMot" placeholder="Ex.: publicado por engano, cadastro duplicado"></label>' +
+    '<div class="fl" style="gap:8px;margin-top:10px"><button class="bt" id="mgExc" onclick="mgExcluir(' + i + ')">Mandar para a Lixeira</button><button class="bt bt-c" onclick="$(\'mgEd\').innerHTML=\'\'">Cancelar</button></div><div id="mgMsgEd" class="msg"></div></div>';
+  $('mgEd').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function mgExcluir(i) {
+  const t = mgT(), l = MG.lista[i]; $('mgExc').disabled = true;
+  try { await mgRpc('mg_excluir', { p_esq: t.esquema, p_tab: t.tabela, p_chave: mgChave(t, l), p_motivo: $('mgMot').value }); $('mgEd').innerHTML = ''; msg('mgMsg', 'Enviado para a Lixeira.', 'ok'); mgCarregar(); }
+  catch (e) { $('mgExc').disabled = false; msg('mgMsgEd', e.message, 'erro'); }
+}
+async function mgHist(i) {
+  const t = mgT(), l = MG.lista[i];
+  try {
+    const h = await mgRpc('mg_historico_de', { p_esq: t.esquema, p_tab: t.tabela, p_chave: mgChave(t, l) }) || [];
+    const dif = x => !x.antes || !x.depois ? '' : Object.keys(x.depois).filter(k => mgTxt(x.antes[k]) !== mgTxt(x.depois[k]) && MG_FIXOS.indexOf(k) < 0).map(k => '<b>' + esc(k) + '</b>: ' + esc(mgCurto(x.antes[k], 60)) + ' → ' + esc(mgCurto(x.depois[k], 60))).join('<br>');
+    $('mgEd').innerHTML = '<div class="card"><h3>Histórico do registro</h3>' + (h.length ? h.map(x => '<p style="border-bottom:1px solid #eee;padding:6px 0"><b>' + esc(x.acao) + '</b> · ' + esc(mgData(x.em)) + ' · ' + esc(x.por || '') + '<br><small>' + dif(x) + '</small></p>').join('') : '<p class="vazio">Nenhuma alteração registrada pelo Modo Gestão.</p>') +
+      '<button class="bt bt-s bt-c" onclick="$(\'mgEd\').innerHTML=\'\'">Fechar</button></div>';
+  } catch (e) { msg('mgMsg', e.message, 'erro'); }
+}
+
+/* ----- Minhas publicações (excluir em até 15 dias) ----- */
+async function mgMinhas() {
+  const l = await mgRpc('mg_minhas', { p_esquemas: MG_CFG.esquemas }) || [], m = MG.meu || {};
+  MG.minhas = l;
+  $('mgC').innerHTML = '<div class="card"><p class="suave">O que você publicou nos últimos ' + (m.prazo || 15) + ' dias. Depois desse prazo, só a Gestão Geral pode excluir.</p>' +
+    (l.length ? '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Onde</th><th>O quê</th><th>Publicado em</th><th>Pode excluir até</th><th></th></tr></thead><tbody>' +
+      l.map((x, i) => { const ate = new Date(new Date(x.criado_em).getTime() + (m.prazo || 15) * 864e5);
+        return '<tr><td>' + esc(x.rotulo) + '</td><td>' + esc(x.titulo || '(sem título)') + '</td><td>' + esc(mgData(x.criado_em)) + '</td><td>' + esc(ate.toLocaleDateString('pt-BR')) + '</td>' +
+          '<td><button class="bt bt-s bt-c" onclick="mgExcluirMinha(' + i + ',this)">' + mgI('lixo') + ' Excluir</button></td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<p class="vazio">Nada publicado por você nos últimos ' + (m.prazo || 15) + ' dias.</p>') + '</div>';
+}
+async function mgExcluirMinha(i, b) {
+  const x = MG.minhas[i];
+  if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.innerHTML = 'Confirmar exclusão'; return; }
+  b.disabled = true;
+  try { await mgRpc('mg_excluir', { p_esq: x.esquema, p_tab: x.tabela, p_chave: x.chave, p_motivo: 'Excluído por quem publicou' }); msg('mgMsg', '"' + (x.titulo || 'Item') + '" foi para a Lixeira.', 'ok'); mgMinhas(); }
+  catch (e) { b.disabled = false; msg('mgMsg', e.message, 'erro'); }
+}
+
+/* ----- Lixeira ----- */
+async function mgLixeira() {
+  const g = !!(MG.meu || {}).gestao, l = await mgRpc('mg_lixeira_lista', { p_esquemas: MG_CFG.esquemas, p_situacao: MG.sit }) || [];
+  MG.lix = l;
+  $('mgC').innerHTML = '<div class="card"><div class="fl" style="gap:10px;align-items:center;flex-wrap:wrap"><label>Mostrar<select onchange="MG.sit=this.value;mgLixeira()">' +
+    ['Na lixeira', 'Arquivo histórico', 'Restaurado'].map(s => '<option' + (MG.sit === s ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></label>' +
+    '<p class="suave" style="flex:1">' + (g ? 'Restaure o que saiu por engano ou leve ao arquivo histórico o que não volta mais. Nada é apagado de vez.' : 'O que você excluiu. Para trazer de volta, fale com a Gestão Geral.') + '</p></div>' +
+    (l.length ? '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>Onde</th><th>O quê</th><th>Excluído em</th><th>Por</th><th>Motivo</th><th></th></tr></thead><tbody>' +
+      l.map((x, i) => '<tr><td>' + esc(x.rotulo) + '</td><td>' + esc(x.titulo || '(sem título)') + (x.ligados ? '<br><small class="suave">+ ' + x.ligados + ' registro(s) ligado(s)</small>' : '') + '</td><td>' + esc(mgData(x.excluido_em)) + '</td><td>' + esc(x.por || '') + '</td><td>' + esc(x.motivo || '') + '</td>' +
+        '<td style="white-space:nowrap">' + (g && x.situacao === 'Na lixeira' ? '<button class="bt bt-s" onclick="mgRestaurar(' + i + ',this)">Restaurar</button> <button class="bt bt-s bt-c" onclick="mgArquivar(' + i + ',this)">Arquivo histórico</button> ' : '') +
+        (g ? '<button class="bt bt-s bt-c" onclick="mgVer(' + i + ')">Ver</button>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<p class="vazio">Nada aqui.</p>') + '<div id="mgVer"></div></div>';
+}
+function mgVer(i) { const x = MG.lix[i]; $('mgVer').innerHTML = '<div class="card" style="background:#faf7fc"><h3>' + esc(x.titulo || x.rotulo) + '</h3><table class="tb"><tbody>' + Object.keys(x.registro || {}).map(k => '<tr><th>' + esc(k) + '</th><td>' + esc(mgCurto(x.registro[k], 300)) + '</td></tr>').join('') + '</tbody></table><button class="bt bt-s bt-c" onclick="$(\'mgVer\').innerHTML=\'\'">Fechar</button></div>'; }
+async function mgRestaurar(i, b) {
+  b.disabled = true;
+  try { await mgRpc('mg_restaurar', { p_id: MG.lix[i].id }); msg('mgMsg', 'Restaurado. O registro voltou ao portal.', 'ok'); mgLixeira(); }
+  catch (e) { b.disabled = false; msg('mgMsg', e.message, 'erro'); }
+}
+async function mgArquivar(i, b) {
+  if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmar: arquivo histórico'; return; }
+  b.disabled = true;
+  try { await mgRpc('mg_arquivar', { p_id: MG.lix[i].id }); msg('mgMsg', 'Levado ao arquivo histórico. Fica guardado em "Mostrar: Arquivo histórico".', 'ok'); mgLixeira(); }
+  catch (e) { b.disabled = false; msg('mgMsg', e.message, 'erro'); }
+}
+
+/* ----- Pedidos de nova função ----- */
+const MG_SIT_PED = ['Recebido', 'Em construção', 'Feito', 'Não será feito'];
+async function mgPedidos() {
+  const l = await mgRpc('mg_pedidos_lista', { p_portal: null }) || [];
+  $('mgC').innerHTML = '<div class="card"><h3>' + mgI('lampada') + ' Pedir nova função</h3><p class="suave">Descreva o que falta e em qual tela. Exemplo: "Na lista de alunos do Idiomas, preciso de um botão para restringir o acesso do aluno por 30 dias".</p>' +
+    '<textarea id="mgPedTx" rows="3"></textarea><button class="bt bt-s" style="margin-top:8px" onclick="mgPedir(\'mgPedTx\',\'' + esc(location.hash) + '\')">Registrar pedido</button></div>' +
+    '<div class="card"><h3>Pedidos registrados</h3>' + (l.length ? l.map(x => '<div style="border-bottom:1px solid #eee;padding:8px 0"><b>' + esc(x.portal) + '</b> · ' + esc(x.tela || '') + ' · ' + esc(mgData(x.criado_em)) + ' · ' + esc(x.por || '') +
+      '<p style="margin:4px 0">' + esc(x.texto) + '</p><div class="fl" style="gap:6px;align-items:center"><select id="mgPs_' + x.id + '">' + MG_SIT_PED.map(s => '<option' + (s === x.situacao ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>' +
+      '<input id="mgPr_' + x.id + '" value="' + esc(x.resposta || '') + '" placeholder="Observação" style="flex:1"><button class="bt bt-s bt-c" onclick="mgPedidoSit(\'' + x.id + '\',this)">Salvar</button></div></div>').join('') : '<p class="vazio">Nenhum pedido ainda.</p>') + '</div>';
+}
+async function mgPedir(campo, tela, fim) {
+  const tx = $(campo).value;
+  try { await mgRpc('mg_pedir', { p_portal: MG_CFG.portal, p_tela: tela || location.hash, p_texto: tx }); $(campo).value = ''; msg(fim || 'mgMsg', 'Pedido registrado. Ele aparece em Modo Gestão › Pedidos de nova função.', 'ok'); if (!fim) mgPedidos(); }
+  catch (e) { msg(fim || 'mgMsg', e.message, 'erro'); }
+}
+async function mgPedidoSit(id, b) {
+  b.disabled = true;
+  try { await mgRpc('mg_pedido_situacao', { p_id: id, p_situacao: $('mgPs_' + id).value, p_resposta: $('mgPr_' + id).value }); b.disabled = false; msg('mgMsg', 'Pedido atualizado.', 'ok'); }
+  catch (e) { b.disabled = false; msg('mgMsg', e.message, 'erro'); }
+}
+
+/* ----- Botão flutuante "Pedir nova função" (só Gestão Geral), em todas as telas ----- */
+async function mgFab() {
+  const m = await mgMeu(); let f = document.getElementById('mgFab');
+  if (!m.gestao) { if (f) f.remove(); return; }
+  if (f) return;
+  f = document.createElement('div'); f.id = 'mgFab';
+  f.innerHTML = '<button class="bt bt-s" style="position:fixed;' + (MG_CFG.fabPos || 'right:14px;bottom:14px') + ';z-index:2147483000;box-shadow:0 4px 14px rgba(0,0,0,.18)" onclick="mgFabAbrir()">' + mgI('lampada') + ' Pedir nova função</button>' +
+    '<div id="mgFabM" class="fundo-m oculto"><div class="modal" style="max-width:560px;text-align:left"><h2>Pedir nova função</h2><p class="suave">Tela atual: <b id="mgFabTela"></b>. Descreva o que falta aqui (o que precisa fazer, quem usa).</p>' +
+    '<textarea id="mgFabTx" rows="4"></textarea><div class="fl" style="gap:8px;margin-top:10px"><button class="bt" onclick="mgPedir(\'mgFabTx\', MG.fabTela, \'mgFabMsg\')">Registrar pedido</button><button class="bt bt-c" onclick="$(\'mgFabM\').classList.add(\'oculto\')">Fechar</button></div><div id="mgFabMsg" class="msg"></div></div></div>';
+  document.body.appendChild(f);
+}
+function mgFabAbrir() {
+  const h2 = document.querySelector('#tela .bnr h2, h1, h2');
+  MG.fabTela = (location.hash || '#inicio') + (h2 ? ' · ' + h2.textContent.trim() : '');
+  $('mgFabTela').textContent = MG.fabTela; $('mgFabMsg').textContent = ''; $('mgFabM').classList.remove('oculto');
+}
+/* ===== Modo Gestão em painel (portais sem menu próprio para ele: Banco de Empregos, Empreende Army) — 22/12/2026 ===== */
+if (typeof $ === 'undefined') window.$ = id => document.getElementById(id);
+if (typeof esc === 'undefined') window.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+if (typeof msg === 'undefined') window.msg = (id, t, tipo) => { const e = document.getElementById(id); if (e) { e.className = 'msg ' + (tipo || ''); e.textContent = t || ''; } };
+window.mgIc = n => ({ editar: '✎', lista: '☰', lixo: '🗑', lampada: '💡', engrenagem: '⚙', mais: '+', lupa: '🔍' }[n] || '');
+if (typeof ic === 'undefined') window.ic = mgIc;
+(function () {
+  const css = document.createElement('style');
+  css.textContent = '#mgOv{position:fixed;inset:0;z-index:2147482000;background:rgba(30,10,40,.55);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:24px 10px;font-family:inherit}' +
+    '#mgOv .mg-in{background:#f7f2fa;border-radius:18px;max-width:1100px;width:100%;padding:18px;color:#2b1636;position:relative}' +
+    '#mgOv .mg-x{position:absolute;right:14px;top:12px;border:0;background:#fff;border-radius:50%;width:36px;height:36px;font-size:20px;cursor:pointer}' +
+    '#mgOv .mg-bn{background:linear-gradient(120deg,#3D1142,#7B2D8E);color:#fff;border-radius:14px;padding:16px 20px;margin-bottom:12px}#mgOv .mg-bn h2{margin:0 0 4px;font-size:22px;color:#fff}#mgOv .mg-bn p{margin:0;opacity:.92}#mgOv .ouro{color:#F9D80D}' +
+    '#mgOv .mg-abas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}#mgOv .mg-abas button{border:1px solid #e3d3ea;background:#fff;border-radius:12px;padding:9px 14px;cursor:pointer;font-weight:600;color:#5B2A86}#mgOv .mg-abas button.on{background:#efe3f4;border-color:#9b5bb3}' +
+    '#mgOv .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}#mgOv .fl{display:flex}#mgOv label{display:block;font-size:13px;font-weight:600;color:#4a2a55}' +
+    '#mgOv input,#mgOv select,#mgOv textarea,#mgFab textarea{width:100%;box-sizing:border-box;border:1px solid #d9c7e2;border-radius:10px;padding:8px 10px;font:inherit;font-weight:400;margin-top:4px}' +
+    '#mgOv .bt,#mgFab .bt{background:#7B2D8E;color:#fff;border:0;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600;font-size:14px}#mgOv .bt-s,#mgFab .bt-s{padding:6px 11px;font-size:13px}#mgOv .bt-c,#mgFab .bt-c{background:#fff;color:#7B2D8E;border:1px solid #c9a6d6}#mgOv .bt:disabled{opacity:.6}' +
+    '#mgOv table{width:100%;border-collapse:collapse;font-size:14px}#mgOv th{background:#efe3f4;color:#5B2A86;text-align:left;padding:8px;font-size:13px}#mgOv td{padding:8px;border-bottom:1px solid #f0e6f4;vertical-align:middle}' +
+    '#mgOv .suave,#mgFab .suave{color:#6d5a75;font-size:13px}#mgOv .vazio{color:#7d6a85;padding:10px 0}#mgOv .msg,#mgFab .msg{margin:8px 0;font-size:14px}#mgOv .msg.ok,#mgFab .msg.ok{color:#2e7d32}#mgOv .msg.erro,#mgFab .msg.erro{color:#c62828}' +
+    '#mgFab .oculto{display:none!important}#mgFab .fundo-m{position:fixed;inset:0;background:rgba(30,10,40,.55);z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:10px}#mgFab .modal{background:#fff;border-radius:18px;padding:20px;max-width:560px;width:100%;color:#2b1636}' +
+    '#mgBtn{position:fixed;right:14px;bottom:14px;z-index:2147483000;box-shadow:0 4px 14px rgba(0,0,0,.2);background:#3D1142;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-weight:700;cursor:pointer;font-size:14px}';
+  document.head.appendChild(css);
+})();
+MG_CFG.alvo = 'mgOvC'; MG_CFG.ic = mgIc; MG_CFG.fabPos = 'right:14px;bottom:64px';
+MG_CFG.banner = (i, t, s) => '<div class="mg-bn"><h2>' + t + '</h2><p>' + s + '</p></div>';
+MG_CFG.abas = (base, L, aba) => '<div class="mg-abas">' + L.map(a => '<button class="' + (a[0] === aba ? 'on' : '') + '" onclick="telaModo(\'' + a[0] + '\')">' + mgIc(a[1]) + ' ' + a[2] + '</button>').join('') + '</div>';
+function mgAbrir(aba) {
+  let o = $('mgOv');
+  if (!o) { o = document.createElement('div'); o.id = 'mgOv'; o.innerHTML = '<div class="mg-in"><button class="mg-x" aria-label="Fechar" onclick="$(\'mgOv\').remove()">×</button><div id="mgOvC"></div></div>'; document.body.appendChild(o); }
+  telaModo(aba || '');
+}
+async function mgLancador() {
+  try {
+    const s = (await sb.auth.getSession()).data.session;
+    if (!s) { ['mgBtn', 'mgFab'].forEach(i => { const e = $(i); if (e) e.remove(); }); MG.meu = null; return; }
+    const m = await mgMeu(true);
+    if (!m.pessoa) return;
+    if (!$('mgBtn')) { const b = document.createElement('button'); b.id = 'mgBtn'; b.textContent = m.gestao ? '⚙ Modo Gestão' : '🗑 Minhas publicações'; b.onclick = () => mgAbrir(); document.body.appendChild(b); }
+    mgFab();
+  } catch (e) {}
+}
+(function mgEsperar(n) {
+  if (typeof sb !== 'undefined' && sb && sb.auth) { mgLancador(); try { sb.auth.onAuthStateChange(() => setTimeout(mgLancador, 300)); } catch (e) {} return; }
+  if (n < 60) setTimeout(() => mgEsperar(n + 1), 500);
+})(0);
+</script>
 </body>
 </html>
