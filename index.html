@@ -1981,5 +1981,185 @@ async function mgLancador() {
   if (n < 60) setTimeout(() => mgEsperar(n + 1), 500);
 })(0);
 </script>
+<script>
+/* ---------- Publicação programada (Núcleo 013) ----------
+   Em todos os portais com aulas, conteúdos e trilhas: ao criar um conteúdo, o portal pergunta
+   "Publicar agora", "Programar (dia e hora)" ou "Salvar como rascunho".
+   Gravações de aula também podem ser programadas. Lista em Modo Gestão › Minhas publicações. */
+(function () {
+  const PUB = window.PUB = { cfg: null, portal: '', esquemas: null, lista: [] };
+  const pubE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const emVC = () => typeof VC !== 'undefined' && VC && VC.real;
+  const tabDe = b => { try { return (b.schema || 'public') + '.' + decodeURIComponent(String(b.url.pathname || b.url).split('/').pop()); } catch (e) { return ''; } };
+  const jaRascunho = (o, c) => Object.keys(c.rascunho).every(k => JSON.stringify(o[k]) === JSON.stringify(c.rascunho[k]));
+  const tituloDe = o => (o && (o.titulo || o.nome || o.title || o.assunto)) || '';
+  // Guarda as chamadas encadeadas (.select().single()…) e só executa depois da escolha
+  function adiar(fazer) {
+    const calls = []; let pr = null; const run = () => pr || (pr = fazer(calls));
+    const p = new Proxy({}, { get(_, k) {
+      if (k === 'then') return (ok, er) => run().then(ok, er);
+      if (k === 'catch') return f => run().catch(f);
+      if (k === 'finally') return f => run().finally(f);
+      return (...a) => { calls.push([k, a]); return p; };
+    } });
+    return p;
+  }
+  const montar = (q, calls, comSelect) => { let s = false; for (const [k, a] of calls) { if (k === 'select') s = true; q = q[k](...a); } return comSelect && !s ? q.select() : q; };
+
+  // Janela "Quando publicar?"
+  window.pubPerguntar = function (rotulo, op) {
+    op = op || {};
+    return new Promise(res => {
+      let d = document.getElementById('pubDlg'); if (d) d.remove();
+      const am = new Date(Date.now() + 864e5), ymd = am.getFullYear() + '-' + String(am.getMonth() + 1).padStart(2, '0') + '-' + String(am.getDate()).padStart(2, '0');
+      const opc = (v, t, s, on) => '<label class="pub-op"><input type="radio" name="pubM" value="' + v + '"' + (on ? ' checked' : '') + '><span><b>' + t + '</b><small>' + s + '</small></span></label>';
+      document.body.insertAdjacentHTML('beforeend', '<div id="pubDlg" class="pub-fundo" role="dialog" aria-modal="true" aria-labelledby="pubT"><div class="pub-caixa">' +
+        '<h3 id="pubT">' + (op.titulo || 'Quando publicar?') + '</h3><p class="pub-sub">' + pubE(rotulo || '') + '</p>' +
+        (op.soProgramar ? '' : opc('agora', 'Publicar agora', op.agoraTxt || 'Fica visível na hora para quem tem acesso.', !op.soProgramar)) +
+        opc('programar', 'Programar', 'Escolha o dia e o horário. Até lá, só a equipe vê.', !!op.soProgramar) +
+        '<div class="pub-q" id="pubQ"><label>Dia<input type="date" id="pubD" value="' + (op.dia || ymd) + '"></label><label>Horário<input type="time" id="pubH" value="' + (op.hora || '09:00') + '"></label><small>Horário do seu aparelho (Brasília, se você estiver no Brasil).</small></div>' +
+        (op.semRascunho || op.soProgramar ? '' : opc('rascunho', 'Salvar como rascunho', 'Fica guardado. Só a equipe vê, até alguém publicar.', false)) +
+        '<p class="pub-msg" id="pubMsg"></p><p class="pub-bts"><button type="button" class="bt" id="pubOk">' + (op.okTxt || 'Confirmar') + '</button><button type="button" class="bt bt-c" id="pubNao">' + (op.naoTxt || 'Voltar sem salvar') + '</button></p></div></div>');
+      d = document.getElementById('pubDlg');
+      const modo = () => (d.querySelector('input[name=pubM]:checked') || {}).value;
+      const ver = () => { document.getElementById('pubQ').style.display = modo() === 'programar' ? '' : 'none'; };
+      d.querySelectorAll('input[name=pubM]').forEach(i => i.addEventListener('change', ver)); ver();
+      const fim = v => { d.remove(); res(v); };
+      document.getElementById('pubNao').onclick = () => fim(null);
+      document.getElementById('pubOk').onclick = () => {
+        const m = modo();
+        if (m !== 'programar') return fim({ modo: m });
+        const dia = document.getElementById('pubD').value, h = document.getElementById('pubH').value;
+        const q = dia && h ? new Date(dia + 'T' + h) : null;
+        if (!q || isNaN(q) || q.getTime() < Date.now() + 2 * 60e3) { document.getElementById('pubMsg').textContent = 'Escolha um dia e horário no futuro.'; return; }
+        fim({ modo: m, quando: q.toISOString() });
+      };
+    });
+  };
+  async function programar(c, id, quando, campos, titulo) {
+    const { error } = await sb.schema('nucleo').rpc('pub_programar', { p_esquema: c.esquema, p_tabela: c.tabela, p_chave: { id }, p_quando: quando, p_campos: campos || null, p_titulo: titulo || null, p_portal: PUB.portal || null });
+    if (error) alert('O item foi salvo, mas não foi possível programar: ' + error.message + '\nVocê pode programar depois em Modo Gestão › Minhas publicações.');
+    else pubToast('Programado para ' + new Date(quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '. Veja em Modo Gestão › Minhas publicações.');
+  }
+  window.pubToast = function (t) {
+    const el = document.createElement('div'); el.className = 'pub-toast'; el.setAttribute('role', 'status'); el.textContent = t;
+    document.body.appendChild(el); setTimeout(() => el.remove(), 6000);
+  };
+
+  function instalar() {
+    const qb = Object.getPrototypeOf(sb.schema('nucleo').from('pub_tabelas'));
+    if (!qb || qb === Object.prototype || qb.__pub) return;
+    qb.__pub = true;
+    const ins0 = qb.insert, upd0 = qb.update;
+    qb.insert = function (values, opts) {
+      const c = PUB.cfg && PUB.cfg[tabDe(this)];
+      const one = values && !Array.isArray(values) ? values : Array.isArray(values) && values.length === 1 ? values[0] : null;
+      if (!c || !one || window.PUB_DIRETO || emVC() || jaRascunho(one, c)) return ins0.call(this, values, opts);
+      const self = this;
+      return adiar(async calls => {
+        const e = await pubPerguntar(c.rotulo);
+        if (!e) return { data: null, error: { message: 'Envio cancelado. Nada foi salvo.' } };
+        if (e.modo !== 'agora') Object.assign(one, c.rascunho);
+        const r = await montar(ins0.call(self, values, opts), calls, e.modo === 'programar');
+        if (!r.error && e.modo === 'programar') {
+          const rows = Array.isArray(r.data) ? r.data : r.data ? [r.data] : [];
+          for (const row of rows) if (row && row.id) await programar(c, row.id, e.quando, null, tituloDe(one));
+        } else if (!r.error && e.modo === 'rascunho') pubToast('Salvo como rascunho. Só a equipe vê.');
+        return r;
+      });
+    };
+    qb.update = function (values, opts) {
+      const c = PUB.cfg && PUB.cfg[tabDe(this)];
+      const ks = c && values && !Array.isArray(values) ? (c.campos_pub || []).filter(k => values[k]) : [];
+      if (!ks.length || window.PUB_DIRETO || emVC()) return upd0.call(this, values, opts);
+      const self = this;
+      return adiar(async calls => {
+        const idc = calls.find(x => x[0] === 'eq' && x[1][0] === 'id');
+        const e = idc ? await pubPerguntar(c.rotulo + ' – gravação', { titulo: 'Quando liberar a gravação?', semRascunho: true, agoraTxt: 'A gravação aparece na hora para os alunos.' }) : { modo: 'agora' };
+        if (!e) return { data: null, error: { message: 'Envio cancelado. Nada foi salvo.' } };
+        if (e.modo === 'agora') return montar(upd0.call(self, values, opts), calls, false);
+        const prog = {}; ks.forEach(k => { prog[k] = values[k]; delete values[k]; });
+        let r = { data: null, error: null };
+        if (Object.keys(values).length) { r = await montar(upd0.call(self, values, opts), calls, false); if (r.error) return r; }
+        await programar(c, idc[1][1], e.quando, prog, values.titulo || 'Gravação da aula');
+        return r;
+      });
+    };
+  }
+  async function carregar() {
+    try {
+      const { data: s } = await sb.auth.getSession();
+      if (!s || !s.session) return false;
+      const { data, error } = await sb.schema('nucleo').from('pub_tabelas').select('*');
+      if (error) return false;
+      PUB.cfg = {}; (data || []).forEach(t => { PUB.cfg[t.esquema + '.' + t.tabela] = t; });
+      return true;
+    } catch (e) { return false; }
+  }
+  const rodar = () => { try { sb.schema('nucleo').rpc('pub_executar').then(() => {}, () => {}); } catch (e) {} };
+  let tent = 0;
+  const iniciar = async () => {
+    if (typeof sb === 'undefined' || !sb) { if (tent++ < 400) setTimeout(iniciar, 300); return; }
+    try { instalar(); } catch (e) {}
+    if (typeof MG_CFG !== 'undefined' && MG_CFG) { PUB.portal = MG_CFG.portal || ''; PUB.esquemas = MG_CFG.esquemas || null; }
+    if (!(await carregar())) { if (tent++ < 60) setTimeout(iniciar, 5000); return; }
+    rodar(); setInterval(rodar, 60e3);
+  };
+  iniciar();
+
+  // Modo Gestão › Minhas publicações: lista das programadas + botão "Programar" nos itens recentes
+  const _mg = typeof mgMinhas === 'function' ? mgMinhas : null;
+  if (_mg) {
+    window.mgMinhas = mgMinhas = async function () {
+      await _mg.apply(this, arguments);
+      try { await pubCard(); } catch (e) {}
+    };
+  }
+  window.pubCard = async function () {
+    const alvo = document.getElementById('mgC'); if (!alvo) return;
+    if (!PUB.cfg) await carregar();
+    // botões "Programar" nos itens publicados recentemente
+    const linhas = alvo.querySelectorAll('table tbody tr');
+    (typeof MG !== 'undefined' && MG.minhas || []).forEach((x, i) => {
+      const c = PUB.cfg && PUB.cfg[x.esquema + '.' + x.tabela], tr = linhas[i];
+      if (!c || !tr || !x.chave || !x.chave.id) return;
+      const td = tr.lastElementChild;
+      td.insertAdjacentHTML('afterbegin', '<button class="bt bt-s bt-c" style="margin-right:6px" onclick="pubProgramarItem(' + i + ')">🕒 Programar</button>');
+    });
+    const { data } = await sb.schema('nucleo').rpc('pub_lista', { p_esquemas: PUB.esquemas });
+    PUB.lista = data || [];
+    const fmt = q => new Date(q).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    const sit = { programado: ['Programado', 'a'], publicado: ['Publicado', 'v'], cancelado: ['Cancelado', 'c'], erro: ['Não publicou', 'r'] };
+    alvo.insertAdjacentHTML('afterbegin', '<div class="card" id="pubCard"><h3 class="ch3">🕒 Publicações programadas</h3><p class="suave">O que vai ser publicado sozinho no dia e na hora marcados. Até lá, só a equipe vê. Para programar algo que você salvou como rascunho, use o botão <b>Programar</b> na lista abaixo.</p>' +
+      (PUB.lista.length ? '<div style="overflow-x:auto"><table class="tb"><thead><tr><th>O quê</th><th>Tipo</th><th>Quando</th><th>Situação</th><th>Por</th><th></th></tr></thead><tbody>' +
+        PUB.lista.map((x, i) => '<tr><td><b>' + pubE(x.titulo || '(sem título)') + '</b>' + (x.gravacao ? '<br><small class="suave">Gravação da aula</small>' : '') + '</td><td>' + pubE(x.rotulo) + (x.portal ? '<br><small class="suave">' + pubE(x.portal) + '</small>' : '') + '</td><td>' + fmt(x.publicar_em) + '</td><td><span class="chip ' + (sit[x.situacao] || ['', 'c'])[1] + '">' + (sit[x.situacao] || [x.situacao])[0] + '</span>' + (x.erro ? '<br><small class="suave">' + pubE(x.erro) + '</small>' : '') + '</td><td>' + pubE(x.por || '') + '</td><td>' +
+          (x.situacao === 'programado' ? '<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="bt bt-s" onclick="pubAcao(' + i + ',\'agora\')">Publicar agora</button><button class="bt bt-s bt-c" onclick="pubAcao(' + i + ',\'data\')">Mudar dia</button><button class="bt bt-s bt-c" onclick="pubAcao(' + i + ',\'cancelar\')">Cancelar</button></span>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
+        : '<p class="vazio">Nada programado.</p>') + '</div>');
+  };
+  window.pubAcao = async function (i, a) {
+    const x = PUB.lista[i]; if (!x) return;
+    const n = sb.schema('nucleo'); let r;
+    if (a === 'agora') r = await n.rpc('pub_publicar_agora', { p_id: x.id });
+    else if (a === 'cancelar') { if (!confirm('Cancelar a programação? O item continua salvo como rascunho.')) return; r = await n.from('pub_agenda').update({ situacao: 'cancelado' }).eq('id', x.id); }
+    else { const q = new Date(x.publicar_em), e = await pubPerguntar(x.titulo || x.rotulo, { titulo: 'Mudar o dia da publicação', soProgramar: true, okTxt: 'Salvar novo dia', naoTxt: 'Voltar', dia: q.toISOString().slice(0, 10), hora: String(q.getHours()).padStart(2, '0') + ':' + String(q.getMinutes()).padStart(2, '0') }); if (!e) return; r = await n.from('pub_agenda').update({ publicar_em: e.quando }).eq('id', x.id); }
+    if (r.error) return alert('Não foi possível: ' + r.error.message);
+    mgMinhas();
+  };
+  window.pubProgramarItem = async function (i) {
+    const x = MG.minhas[i], c = PUB.cfg[x.esquema + '.' + x.tabela];
+    const e = await pubPerguntar(c.rotulo + ': ' + (x.titulo || ''), { titulo: 'Programar publicação', soProgramar: true, okTxt: 'Programar', naoTxt: 'Voltar' });
+    if (!e) return;
+    // volta para rascunho até a hora marcada
+    window.PUB_DIRETO = true;
+    const { error } = await sb.schema(x.esquema).from(x.tabela).update(c.rascunho).eq('id', x.chave.id);
+    window.PUB_DIRETO = false;
+    if (error) return alert('Não foi possível: ' + error.message);
+    await programar(c, x.chave.id, e.quando, null, x.titulo);
+    mgMinhas();
+  };
+  document.head.insertAdjacentHTML('beforeend', '<style>.pub-fundo{position:fixed;inset:0;z-index:300;background:rgba(30,10,40,.55);display:grid;place-items:center;padding:16px}.pub-caixa{background:#fff;color:#2a1633;border-radius:18px;max-width:460px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:92vh;overflow:auto}.pub-caixa h3{margin:0 0 4px;font-size:19px}.pub-sub{margin:0 0 12px;color:#6b5a73;font-size:13px}.pub-op{display:flex;gap:10px;align-items:flex-start;border:1.5px solid #e6d9ec;border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer}.pub-op:has(input:checked){border-color:#7b2a92;background:#f7effa}.pub-op input{margin-top:4px;accent-color:#7b2a92;width:auto!important;flex:none;height:auto}.pub-op span{display:flex;flex-direction:column}.pub-op small{color:#6b5a73;font-size:12.5px}.pub-q{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 6px 30px}.pub-q label{display:flex;flex-direction:column;font-size:12.5px;font-weight:600;gap:4px}.pub-q input{padding:8px 10px;border:1.5px solid #e6d9ec;border-radius:10px;font:inherit}.pub-q small{flex-basis:100%;color:#6b5a73;font-size:12px}.pub-msg{color:#b3261e;font-size:13px;min-height:1em;margin:6px 0}.pub-bts{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 0}.pub-bts .bt{flex:1}.pub-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:310;background:#2a1633;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;max-width:92vw;box-shadow:0 8px 30px rgba(0,0,0,.25)}</style>');
+})();
+
+</script>
 </body>
 </html>
